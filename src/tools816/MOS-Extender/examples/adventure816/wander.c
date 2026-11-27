@@ -262,7 +262,7 @@ int main(void) {
 	spr_init();
 	// draw background
 	draw_map(map_ptr_offset);
-	//draw_front_nosave(0x03);
+	draw_front_nosave(0x03);
 
 
 	// clear restore
