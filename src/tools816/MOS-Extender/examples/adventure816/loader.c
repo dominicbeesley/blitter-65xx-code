@@ -121,7 +121,7 @@ void rle_load(const char *filename, void *chip_addr) {
 	xos_gbpb(4, &gbpb_blk);
 
 	rle_len--;
-	if (rle_len > 0)
+	if (rle_len >= 0)
 		rle_load_loop();
 	
 	printf("%X", rle_eof);
