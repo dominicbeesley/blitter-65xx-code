@@ -126,6 +126,7 @@ static uint16_t scr_addr16;
 static uint8_t tileno;
 static uint8_t coll;
 
+//NOTE: this expects C/D stride to have already been setup for the screen width
 void draw_front_nosave(uint8_t flags) {
 
 	scr_addr16 = XY_to_dma_scr_adr16(0,0);
@@ -134,7 +135,7 @@ void draw_front_nosave(uint8_t flags) {
 	WR8_CS_BLIT_MASK_FIRST(0xFF);
 	WR8_CS_BLIT_MASK_LAST(0xFF);
 
-	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);
+	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);	
 	WR16_CS_BLIT_STRIDE_B(TILE_X_SZ >> 1);
 
 	tile_ptr = (uint8_t *)(map_ptr_offset + map_layer_size);
@@ -420,6 +421,5 @@ void set_offset(int16_t x, int16_t y) {
 	tile_off_y = y;
 
 	map_ptr_offset = (uint8_t *)((uint32_t)map_ptr + (uint16_t)tile_off_x + (map_width*(uint16_t)tile_off_y));
-	printf("O:%lX", (long)map_ptr_offset);
 }
 

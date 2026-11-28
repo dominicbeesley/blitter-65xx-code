@@ -81,7 +81,7 @@ void debug(unsigned int x)
 }
 
 void dma_shadow2_scr(void) {
-	dma_copy_block(0,DMA_SCR_SHADOW,(void *)0xFF3000,0x5000);
+	dma_copy_block(1,DMA_SCR_SHADOW,(void *)0xFF3000,0x5000);
 }			
 
 
