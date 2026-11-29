@@ -22,100 +22,51 @@
 ; OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 ; SOFTWARE.
 
+        .global _rle_ptr
+        .global _rle_load_loop
+        .global _rle_read
+        .global _rle_len
 
-;
-; Screen maths adapted from C DB 2020-05-13
-;
-	.setcpu		"6502"
-	.smart		on
-	.autoimport	on
-	.case		on
-	.debuginfo	off
-	.importzp	sp, sreg, regsave, regbank
-	.importzp	tmp1, tmp2, tmp3, tmp4, ptr1, ptr2, ptr3, ptr4
-	.macpack	longbranch
-	.export		_XY_to_dma_scr_adr
+        .section "text","acrx"
 
-	.include	"adv_globals.inc"
+        .a16
+        .x16
 
 ; ---------------------------------------------------------------
-; unsigned long __near__ XY_to_dma_scr_adr (int, int)
+; uint16_t XY_to_dma_scr_adr16(int16_t x, int16_t y)
 ; ---------------------------------------------------------------
+        global _XY_to_dma_scr_adr16
+_XY_to_dma_scr_adr16:
+        phy
+        tax                              ; save X for later
 
-.segment	"CODE"
+        lda     6,S
+        tay
+        and     #$FFF8      
+        asl     A       
+        asl     A       
+        asl     A       
+        asl     A       
+        sta     r1                      ; r1 is now (y&FFF8) * $10
 
-.proc	_XY_to_dma_scr_adr: near
+        asl     A       
+        asl     A                       ; A is now (y&FFF8) * $40
+        clc
+        adc     r1                      ; A is now (y&FFF8) * $50
+        sta     r1
+        tya
+        and     #7
+        adc     r1
+        sta     r1
 
-.segment	"CODE"
-
-;
-; unsigned long XY_to_dma_scr_adr(int x, int y) {
-;
-;
-	pha			; save A for later
-	stx     ptr2+1	
-	and     #$F8	
-
-	asl     A	
-	rol     ptr2+1	
-	asl     A	
-	rol     ptr2+1	
-	asl     A	
-	rol     ptr2+1	
-	asl     A	
-	rol     ptr2+1	
-	sta     ptr2	
-	ldx     ptr2+1  	; ptr2 is now (y&FFF8) * $10
-
-	stx     ptr1+1	
-	asl     A	
-	rol     ptr1+1	
-	asl     A	
-	rol     ptr1+1	
-	sta     ptr1		; ptr1 is now (y&FFF8) * $40
-
-	clc
-	pla
-	and     #7	
-	adc     ptr2	
-	sta     ptr2	
-	lda     ptr2+1	
-	adc     #0	
-	sta     ptr2+1	
-	clc
-	lda     ptr1	
-	adc     ptr2	
-	sta     ptr2	
-	lda     ptr2+1	
-	adc     ptr1+1	
-	sta     ptr2+1		; ptr2 is now y&7 + (y&FFF8) * $50
-
-	ldy     #1
-	lda     (sp),y
-	sta     ptr1+1	
-	dey
-	lda     (sp),y
-	and     #$FE	
-	asl     A	
-	rol     ptr1+1	
-	asl     A	
-	rol     ptr1+1	
-
-	clc
-	adc     ptr2	
-	pha
-	lda     ptr2+1	
-	adc     ptr1+1	
-	sta     ptr2+1		; add (x&0xFFFE)<<2
-
-	lda     #.bankbyte(DMA_SCR_SHADOW)
-	sta     sreg
-	lda     #0	
-	sta     sreg+1	
-	pla
-	ldx     ptr2+1	
-
-	jmp     incsp2		; restore stack
+        txa                             ; A = X
+        and     #$FFFE
+        asl     A
+        asl     A                       ; A = X&FFFE << 2
+        clc
+        adc     r1
+        ply
+        rtl
 
 .endproc
 

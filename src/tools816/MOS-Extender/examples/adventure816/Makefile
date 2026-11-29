@@ -50,8 +50,8 @@ $(MOSEXT_BIN): FORCE
 game_C=		game dma tile_map adval sprite screenmaths draw_map
 game_S=		startup
 game_MAPS=	yes
-wander_C=	wander dma sprite screenmaths text tile_map draw_map
-wander_S=	startup
+wander_C=	wander dma sprite text tile_map draw_map
+wander_S=	startup screenmaths
 wander_MAPS=	yes
 loader_C=	loader dma
 loader_S=	startup rle_asm

@@ -230,7 +230,7 @@ void spr_restore() {
 
 	WR8_CS_BLIT_FUNCGEN(0xCC);			//just plot B
 	WR8_CS_BLIT_ADDR_D_BANK(((uint32_t)DMA_SCR_SHADOW) >> 16);
-	WR16_CS_BLIT_STRIDE_D(SCREEN_D_STRIDE);		//screen stride
+	WR16_CS_BLIT_STRIDE_C(SCREEN_D_STRIDE);		//screen stride
 	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_SPR_SAVE) >> 16);		//start of saved bitmaps
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
 	WR8_CS_BLIT_SHIFT_A(0);
