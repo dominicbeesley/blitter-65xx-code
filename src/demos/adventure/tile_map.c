@@ -106,6 +106,7 @@ static unsigned int scr_addr16;
 static unsigned char tileno;
 static unsigned char coll;
 
+//NOTE: this requires STRIDE_C/D to be set already
 void draw_front_nosave(unsigned char flags) {
 
 	scr_addr16 = XY_to_dma_scr_adr(0,0);
