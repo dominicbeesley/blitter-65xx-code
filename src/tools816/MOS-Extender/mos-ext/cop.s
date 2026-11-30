@@ -81,14 +81,14 @@ handle_emu_cop: rti
         ;       +3..4   A
         ;       +1..2   Y
 
+                inc     DPCOP_PC                ; adjust PC for an RTI
 
                 ply
                 pla
                 plx
                 plb
                 pld
-                plp
-                rtl
+                rti
 
 cop_dispatch_int:
                 tsc
@@ -99,14 +99,10 @@ cop_dispatch_int:
                 dec     DPCOP_PC                ;decrement 16 bit return pointer to point at the signature byte
                 lda     [DPCOP_PC]              ;get signature byte
                 asl     a                       ;multiply by 2 to get index
-                clc
-                adc     [DPCOP_PC]
                 and     #$00ff                  ;mask off whatever we fetched in high byte
                 cmp     #tblCopDispatchLen      ;compare to end of cop table
                 bcs     @ret_unimplemented      ;jump forward for high COPs
                 tax                             ;transfer index to X
-                phk
-                pea     @ret-1
 ; The callee stack will now look like this:
 ; 
 ; +16   PBR
@@ -129,23 +125,10 @@ cop_dispatch_int:
 ; +5    X
 ; +3    A
 ; +1    Y
+
+                lda     DPCOP_AH                ;restore A from caller's stack
                 phk
-                plb
-                lda     tblCOPDispatch+1,X
-                pha
-                lda     tblCOPDispatch-1,X
-
-                ; restore B
-                eor     DPCOP_B
-                and     #$00FF
-                eor     tblCOPDispatch-1,X
-                pha
-                plb
-
-                php
-                ldx     DPCOP_X                 ;restore X from stack
-                lda     DPCOP_AH                ;restore A from stack
-                rti
+                jsr     (.LOWORD(tblCOPDispatch),X)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;; enter COP_HANDLER ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;
@@ -166,12 +149,6 @@ cop_dispatch_int:
 ;       B,A,X,Y,DP,P are loaded back from the frame on the stack so to return values
 ;       to the caller the handler should update these.
                 
-                .a16
-                .i16
-@ret_unimplemented:
-                ERRV    errNotImpl
-                bra     @ret
-
                 .a16
                 .i16
 @ret:           rep   #$30
@@ -200,95 +177,102 @@ cop_dispatch_int:
                 tsb     DPCOP_P
                 rts
 
+                .a16
+                .i16
+@ret_unimplemented:
+                ERRV    errNotImpl
+                bra     @ret
+
+
                 .endproc
 
                 .a16
                 .i16
 
-tblCOPDispatch: .faraddr        COP_00          ;OPWRC  00 = OSWRCH
-                .faraddr        COP_01          ;OPWRS  01 = Write String Immediate
-                .faraddr        COP_02          ;OPWRA  02 = Write string at XHA
-                .faraddr        COP_03          ;OPNLI  03 = OSNEWL - write CR/LF
-                .faraddr        COP_04          ;OPRDC  04 = OSRDCH - read a char
-                .faraddr        COP_NotImpl     ;OPCLI  05 = OPCLI - execute command at BYX [deprecated]
-                .faraddr        COP_06          ;OPOSB  06 = OSBYTE
-                .faraddr        COP_07          ;OPOSW  07 = OSWORD
-                .faraddr        COP_NotImpl     ;OPCAV  08 = Call A Vector **NEW**
-                .faraddr        COP_NotImpl     ;OPCAV  08 = Add to Vector **NEW**
-                .faraddr        COP_0A          ;A      BGET
-                .faraddr        COP_0B          ;B      BPUT
-                .faraddr        COP_0C          ;OPFILE         0C = OSFILE **NEW**
-                .faraddr        COP_NotImpl     ;D
-                .faraddr        COP_NotImpl     ;OPCOM  0E = OPCOM - execute command at BHA
-                .faraddr        COP_NotImpl     ;F
+tblCOPDispatch: .addr        COP_00          ;OPWRC  00 = OSWRCH
+                .addr        COP_01          ;OPWRS  01 = Write String Immediate
+                .addr        COP_02          ;OPWRA  02 = Write string at XHA
+                .addr        COP_03          ;OPNLI  03 = OSNEWL - write CR/LF
+                .addr        COP_04          ;OPRDC  04 = OSRDCH - read a char
+                .addr        COP_NotImpl     ;OPCLI  05 = OPCLI - execute command at BYX [deprecated]
+                .addr        COP_06          ;OPOSB  06 = OSBYTE
+                .addr        COP_07          ;OPOSW  07 = OSWORD
+                .addr        COP_NotImpl     ;OPCAV  08 = Call A Vector **NEW**
+                .addr        COP_NotImpl     ;OPCAV  08 = Add to Vector **NEW**
+                .addr        COP_0A          ;A      BGET
+                .addr        COP_0B          ;B      BPUT
+                .addr        COP_0C          ;OPFILE         0C = OSFILE **NEW**
+                .addr        COP_NotImpl     ;D
+                .addr        COP_NotImpl     ;OPCOM  0E = OPCOM - execute command at BHA
+                .addr        COP_NotImpl     ;F
 
-                .faraddr        COP_NotImpl     ;10
-                .faraddr        COP_NotImpl     ;11
-                .faraddr        COP_NotImpl     ;12
-                .faraddr        COP_NotImpl     ;13
-                .faraddr        COP_NotImpl     ;14
-                .faraddr        COP_15          ;OPASC = OSASCI - write and expand <CR> to <LF><CR>
-                .faraddr        COP_NotImpl     ;16
-                .faraddr        COP_NotImpl     ;17
-                .faraddr        COP_NotImpl     ;18
-                .faraddr        COP_NotImpl     ;19
-                .faraddr        COP_NotImpl     ;1A
-                .faraddr        COP_NotImpl     ;1B
-                .faraddr        COP_NotImpl     ;1C
-                .faraddr        COP_NotImpl     ;1D
-                .faraddr        COP_NotImpl     ;1E
-                .faraddr        COP_NotImpl     ;1F
+                .addr        COP_NotImpl     ;10
+                .addr        COP_NotImpl     ;11
+                .addr        COP_NotImpl     ;12
+                .addr        COP_NotImpl     ;13
+                .addr        COP_NotImpl     ;14
+                .addr        COP_15          ;OPASC = OSASCI - write and expand <CR> to <LF><CR>
+                .addr        COP_NotImpl     ;16
+                .addr        COP_NotImpl     ;17
+                .addr        COP_NotImpl     ;18
+                .addr        COP_NotImpl     ;19
+                .addr        COP_NotImpl     ;1A
+                .addr        COP_NotImpl     ;1B
+                .addr        COP_NotImpl     ;1C
+                .addr        COP_NotImpl     ;1D
+                .addr        COP_NotImpl     ;1E
+                .addr        COP_NotImpl     ;1F
 
-                .faraddr        COP_NotImpl     ;20
-                .faraddr        COP_NotImpl     ;21
-                .faraddr        COP_22          ;OPLN - read a line of text
-                .faraddr        COP_NotImpl     ;23
-                .faraddr        COP_NotImpl     ;24
-                .faraddr        COP_NotImpl     ;24
-                .faraddr        COP_26          ;OPBHA - return address of immediate string in BHA
-                .faraddr        COP_27          ;OPBHI - return immediate far address in BHA ** NEW
-                .faraddr        COP_NotImpl     ;28
-                .faraddr        COP_NotImpl     ;29
-                .faraddr        COP_NotImpl     ;2A
-                .faraddr        COP_NotImpl     ;2B
-                .faraddr        COP_NotImpl     ;2C
-                .faraddr        COP_NotImpl     ;2D
-                .faraddr        COP_NotImpl     ;2E
-                .faraddr        COP_NotImpl     ;OPIIQ - insert interrupt handler
+                .addr        COP_NotImpl     ;20
+                .addr        COP_NotImpl     ;21
+                .addr        COP_22          ;OPLN - read a line of text
+                .addr        COP_NotImpl     ;23
+                .addr        COP_NotImpl     ;24
+                .addr        COP_NotImpl     ;24
+                .addr        COP_26          ;OPBHA - return address of immediate string in BHA
+                .addr        COP_27          ;OPBHI - return immediate far address in BHA ** NEW
+                .addr        COP_NotImpl     ;28
+                .addr        COP_NotImpl     ;29
+                .addr        COP_NotImpl     ;2A
+                .addr        COP_NotImpl     ;2B
+                .addr        COP_NotImpl     ;2C
+                .addr        COP_NotImpl     ;2D
+                .addr        COP_NotImpl     ;2E
+                .addr        COP_NotImpl     ;OPIIQ - insert interrupt handler
 
-                .faraddr        COP_NotImpl     ;OPRIQ - remove interrupt handler
-                .faraddr        COP_NotImpl     ;OPMIQ - modify interrupt handler
-                .faraddr        COP_NotImpl     ;OPSUM - do carry-round checksum of memory area
-                .faraddr        COP_NotImpl     ;33
-                .faraddr        COP_NotImpl     ;OPMOD - module management functions
-                .faraddr        COP_NotImpl     ;34
-                .faraddr        COP_NotImpl     ;36
-                .faraddr        COP_NotImpl     ;37
-                .faraddr        COP_NotImpl     ;38
-                .faraddr        COP_NotImpl     ;39
-                .faraddr        COP_NotImpl     ;3A
-                .faraddr        COP_NotImpl     ;3B
-                .faraddr        COP_NotImpl     ;3C
-                .faraddr        COP_NotImpl     ;3D
-                .faraddr        COP_NotImpl     ;3E
-                .faraddr        COP_NotImpl     ;OPBWV - OS Byte/Word Vector
+                .addr        COP_NotImpl     ;OPRIQ - remove interrupt handler
+                .addr        COP_NotImpl     ;OPMIQ - modify interrupt handler
+                .addr        COP_NotImpl     ;OPSUM - do carry-round checksum of memory area
+                .addr        COP_NotImpl     ;33
+                .addr        COP_NotImpl     ;OPMOD - module management functions
+                .addr        COP_NotImpl     ;34
+                .addr        COP_NotImpl     ;36
+                .addr        COP_NotImpl     ;37
+                .addr        COP_NotImpl     ;38
+                .addr        COP_NotImpl     ;39
+                .addr        COP_NotImpl     ;3A
+                .addr        COP_NotImpl     ;3B
+                .addr        COP_NotImpl     ;3C
+                .addr        COP_NotImpl     ;3D
+                .addr        COP_NotImpl     ;3E
+                .addr        COP_NotImpl     ;OPBWV - OS Byte/Word Vector
 
-                .faraddr        COP_NotImpl     ;40
-                .faraddr        COP_NotImpl     ;41
-                .faraddr        COP_NotImpl     ;42
-                .faraddr        COP_NotImpl     ;43
-                .faraddr        COP_44          ;44     OPOPN - OSFIND - open a file
-                .faraddr        COP_45          ;45     OPCLS - OSFINE - close a file
-                .faraddr        COP_NotImpl     ;46
-                .faraddr        COP_NotImpl     ;47
-                .faraddr        COP_NotImpl     ;48
-                .faraddr        COP_NotImpl     ;49
-                .faraddr        COP_NotImpl     ;4A
-                .faraddr        COP_NotImpl     ;4B
-                .faraddr        COP_4C          ;4C     OPBGB - OSGBPB get/put block
-                .faraddr        COP_NotImpl     ;4D
-                .faraddr        COP_NotImpl     ;4E
-                .faraddr        COP_NotImpl     ;4F
+                .addr        COP_NotImpl     ;40
+                .addr        COP_NotImpl     ;41
+                .addr        COP_NotImpl     ;42
+                .addr        COP_NotImpl     ;43
+                .addr        COP_44          ;44     OPOPN - OSFIND - open a file
+                .addr        COP_45          ;45     OPCLS - OSFINE - close a file
+                .addr        COP_NotImpl     ;46
+                .addr        COP_NotImpl     ;47
+                .addr        COP_NotImpl     ;48
+                .addr        COP_NotImpl     ;49
+                .addr        COP_NotImpl     ;4A
+                .addr        COP_NotImpl     ;4B
+                .addr        COP_4C          ;4C     OPBGB - OSGBPB get/put block
+                .addr        COP_NotImpl     ;4D
+                .addr        COP_NotImpl     ;4E
+                .addr        COP_NotImpl     ;4F
 
 tblCopDispatchLen = *-tblCOPDispatch
 

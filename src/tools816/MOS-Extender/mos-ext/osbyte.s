@@ -30,6 +30,8 @@
 		sep	#$30
 		.a8
 		.i8
+
+		ldx	DPCOP_X
 		
 		pea	OSBYTE
 		jsl	callmos
