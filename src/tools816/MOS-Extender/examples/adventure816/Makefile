@@ -37,6 +37,7 @@ OSLIBEXT_LIB:=$(abspath $(BUILD)/$(OSLIBEXT_DIR)/liboslibext.a)
 
 MOSEXT_DIR=../../mos-ext
 MOSEXT_BIN=$(abspath $(BUILD)/$(MOSEXT_DIR)/mos-ext.bin)
+MOSEXT_DBG=$(abspath $(BUILD)/$(MOSEXT_DIR)/mos-ext.dbg)
 
 # always ask the sub-makes; they decide whether anything needs rebuilding
 $(OSLIBEXT_LIB): FORCE
@@ -74,7 +75,8 @@ TARGETS_O=	$(addprefix $(BUILD)/, $(addsuffix .bin, $(TARGETS)))
 
 .PHONY: all tiles ssd deploy lint clean FORCE $(addprefix lint-, $(TARGETS))
 
-all: $(TARGETS_O) lint
+TARGETS_SWI=    $(addprefix $(BUILD)/, $(addsuffix .swi, $(TARGETS)))
+all: $(TARGETS_O) $(TARGETS_SWI) lint
 
 # one set of rules per program
 define PROGRAM
@@ -90,7 +92,12 @@ $(BUILD)/$(1).bin: $(call prog_objs,$(1)) $(OSLIBEXT_LIB) $(1).cfg
 # lint after the link; '-' so lint messages never stop the build
 lint-$(1): $(BUILD)/$(1).bin
 	-$$(LINT) $(addsuffix .s, $($(1)_S)) $(BUILD)/$(1)_c.s
+
+$(BUILD)/$(1).swi: $(BUILD)/$(1).bin $(MOSEXT_BIN)
+	$(SCRIPTS)/sym2swift.pl $(BUILD)/$(1).map $(MOSEXT_DBG) > $$@
+
 endef
+
 $(foreach p,game wander loader,$(eval $(call PROGRAM,$(p))))
 
 lint: $(addprefix lint-, $(TARGETS))
@@ -149,7 +156,7 @@ TILES=		$(addprefix $(TILES_DIR)/, $(foreach t,$(DISC_TILES),$(word 2,$(subst :,
 tiles: $(TILES)
 
 #----------------------------------------------------------------- disc
-ssd: $(SSD)
+ssd: $(SSD) all
 
 $(SSD): $(TILES) $(TARGETS_O) $(MOSEXT_BIN) ./ssd/_21BOOT.xxx
 	dfs form -80 $@

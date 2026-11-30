@@ -274,9 +274,20 @@ void charac_spr_plot_start() {
 
 uint16_t tmp_addr;
 
+uint16_t mul240(__reg("a") uint16_t n) =
+        "\tasl\ta\n\tasl\ta\n\tasl\ta\n\tasl\ta\n"   /* A = n*16          */
+        "\tpha\n"
+        "\tasl\ta\n\tasl\ta\n\tasl\ta\n\tasl\ta\n"   /* A = n*256         */
+        "\tsec\n"
+        "\tsbc\t1,s\n"                              /* n*256 - n*16      */
+        "\tsta\t1,s\n"
+        "\tpla";                                    /* drop temp, A = result */
+
 void charac_spr_plot(int16_t x, int16_t y, uint8_t frameno) {
 
-	tmp_addr = frameno*CHARAC_SPR_SZ;
+//	tmp_addr = frameno*CHARAC_SPR_SZ;
+//	tmp_addr = ((uint16_t)frameno*0x10) + ((uint16_t)frameno*0x20) + ((uint16_t)frameno*0x40) + ((uint16_t)frameno*0x80);
+	tmp_addr = mul240(frameno); //HARDCODED char sprite size
 
 	WR16_CS_BLIT_ADDR_B(tmp_addr);
 	WR16_CS_BLIT_ADDR_A(tmp_addr + CHARAC_SPR_MO);
