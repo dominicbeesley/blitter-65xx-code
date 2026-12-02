@@ -64,7 +64,9 @@ _XY_to_dma_scr_adr16:
         asl     A
         asl     A                       ; A = X&FFFE << 2
         clc
-        adc     r1
+        adc     <r1
+        clc
+        adc     #$3000
         ply
         rtl
 
