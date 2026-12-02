@@ -45,6 +45,13 @@ DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
 DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
 DECL_WR8(WR8_CS_SEQCTL_VAL, 0xFBFE03)
 
+DECL_RD8(RD8_FA_TEST, 0xFA7FFF)
+DECL_RD8(RD8_FB_TEST, 0xFB7FFF)
+DECL_RD8(RD8_FF_TEST, 0xFF7FFF)
+DECL_WR8(WR8_FA_TEST, 0xFA7FFF)
+DECL_WR8(WR8_FB_TEST, 0xFB7FFF)
+DECL_WR8(WR8_FF_TEST, 0xFF7FFF)
+
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
         size_t i = 0;
@@ -76,15 +83,29 @@ typedef struct {
 charstuff chars[NUM_CHARS];
 
 
+static uint8_t dblbuf_try(uint8_t v_ff, uint8_t v_fb) {
+        WR8_FF_TEST(v_ff);              /* SYS screen, shadowed into HDMI bank 0 (FA) */
+        WR8_FB_TEST(v_fb);              /* HDMI bank 1 if double buffered, else FA again */
+        return (RD8_FA_TEST() & 0xFF) == v_ff
+            && (RD8_FB_TEST() & 0xFF) == v_fb;
+}
+
+/* 1 if FF writes reach FA and FB is a separate HDMI bank */
+uint8_t dblbuf_detect(void) {
+        uint8_t sa = RD8_FA_TEST(), sb = RD8_FB_TEST(), sf = RD8_FF_TEST();
+        uint8_t r = dblbuf_try(0x55, 0xAA) && dblbuf_try(0xAA, 0x55);
+        WR8_FF_TEST(sf);                /* restore: FF first (also rewrites FA) */
+        WR8_FB_TEST(sb);
+        WR8_FA_TEST(sa);
+        return r;
+}
+
 void debug(unsigned int x)
 {
 	// FE35 now used for ROM mapping!
 	//*((byte *)0xFE35) = x;
 }
 
-void dma_shadow2_scr(void) {
-	dma_copy_block(1,DMA_SCR_SHADOW,(void *)0xFF3000,0x5000);
-}			
 
 
 void wait_vsync() {
@@ -235,10 +256,16 @@ uint8_t getkey(void) {
 
 uint8_t prev_cfs_to;
 
+uint8_t dblbuf_enable;
 uint8_t dblbuf_flag;
 
 void scr_flip() {
-	if (dblbuf_flag == 0) {
+	if (!dblbuf_enable) {
+		dblbuf_flag = 0;
+		WR8_CS_BLIT_ADDR_C_BANK((uint32_t)DMA_SCR_SHADOW >> 16);
+		dma_copy_block(1,(uint32_t)DMA_SCR_SHADOW+0x3000,(void *)0xFF3000,0x5000);
+	}
+	else if (dblbuf_flag == 0) {
 		dblbuf_flag = 1;
 		WR8_CS_BLIT_ADDR_C_BANK(0xFB);
 		WR8_CS_SEQCTL_IX(2);	
@@ -270,13 +297,14 @@ int main(void) {
 		curchar++;
 	}
 
-	dma_clear(DMA_SCR_SHADOW, 0, 0x5000-1);
+//	dma_clear(DMA_SCR_SHADOW, 0, 0x5000-1);
 
 	dma_copy_block(1, DMA_TILE_MAP, tilemap, TILE_MAP_SZ);
 
 	set_map(&home_def);
 	set_offset(0,0);
 
+	dblbuf_enable = dblbuf_detect();
 	dblbuf_flag = 0;
 	scr_flip();
 
