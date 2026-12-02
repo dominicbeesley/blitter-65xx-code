@@ -24,41 +24,68 @@ SOFTWARE.
 */
 
 #include <stdio.h>
-#include <oslib/os.h>
-#include <oslib/osfile.h>
+#include <stdlib.h>
+#include <stdint.h>
 
-#include "hardware.h"
+#include "oslib-ext.h"
+
+#include "hardware816.h"
 #include "adv_globals.h"
 #include "dma.h"
-#include "myos.h"
-#include "tile_map.h"
 
-#include "brk.h"
+
 #include "adval.h"
 #include "sprite.h"
 #include "screenmaths.h"
+#include "tile_map.h"
 
 #include "mapdef.h"
 #include "all_maps.h"
 
+DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
+DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
+DECL_WR8(WR8_CS_SEQCTL_VAL, 0xFBFE03)
+
+DECL_RD8(RD8_FA_TEST, 0xFA7FFF)
+DECL_RD8(RD8_FB_TEST, 0xFB7FFF)
+DECL_RD8(RD8_FF_TEST, 0xFF7FFF)
+DECL_WR8(WR8_FA_TEST, 0xFA7FFF)
+DECL_WR8(WR8_FB_TEST, 0xFB7FFF)
+DECL_WR8(WR8_FF_TEST, 0xFF7FFF)
+
+///TODO: move this to a library
+size_t __write(int h, const char *p, size_t l) {
+        size_t i = 0;
+        while (i < l) {
+                char c = *p++;
+                if (c == '\n')
+                        xos_newl();
+                else
+                        xos_wrch(c);
+                i++;
+        }
+        return i;
+}
 
 
-// 		setdp	0
+extern int16_t char_y, char_x;
 
-// 		org	$70				; zero page - basic compat
-// zp_dm_ct_x	equ	$70
-// zp_dm_ct_y	equ	$71
-// zp_spr_save_pt	equ	$72				; points at entry in save area
-// zp_spr_save_ram	equ	$74				; points at chip ram containing the save (only ls 2 bytes!)
+static uint8_t dblbuf_try(uint8_t v_ff, uint8_t v_fb) {
+        WR8_FF_TEST(v_ff);              /* SYS screen, shadowed into HDMI bank 0 (FA) */
+        WR8_FB_TEST(v_fb);              /* HDMI bank 1 if double buffered, else FA again */
+        return (RD8_FA_TEST() & 0xFF) == v_ff
+            && (RD8_FB_TEST() & 0xFF) == v_fb;
+}
 
-
-extern int char_x;
-extern int char_y;
-
-int char_new_y, char_new_x;
-unsigned char charspr_ix, charspr_offs;
-unsigned int framectr;
-
+/* 1 if FF writes reach FA and FB is a separate HDMI bank */
+uint8_t dblbuf_detect(void) {
+        uint8_t sa = RD8_FA_TEST(), sb = RD8_FB_TEST(), sf = RD8_FF_TEST();
+        uint8_t r = dblbuf_try(0x55, 0xAA) && dblbuf_try(0xAA, 0x55);
+        WR8_FF_TEST(sf);                /* restore: FF first (also rewrites FA) */
+        WR8_FB_TEST(sb);
+        WR8_FA_TEST(sa);
+        return r;
+}
 
 void debug(unsigned int x)
 {
@@ -66,13 +93,13 @@ void debug(unsigned int x)
 	//*((byte *)0xFE35) = x;
 }
 
-void dma_shadow2_scr(void) {
-	dma_copy_block(1,DMA_SCR_SHADOW,0xFF3000,0x5000);
-}			
 
+int16_t char_new_y, char_new_x;
+uint8_t charspr_ix, charspr_offs;
+uint16_t framectr;
 
 void wait_vsync() {
-	my_os_byteA(19);
+	xos_byte(19, 0, 0);
 }
 
 #define X_START	18
@@ -92,15 +119,15 @@ void wait_vsync() {
 #define KEY_LT 0x08
 #define KEY_JOY 0x10
 
-unsigned char char_keyspressed;
-unsigned char char_facing;
-char joy = 0;						//disabled
-unsigned char joystick_facing;
-unsigned char char_mask_tmp;
+uint8_t char_keyspressed;
+uint8_t char_facing;
+uint8_t joy = 0;						//disabled
+uint8_t joystick_facing;
+uint8_t char_mask_tmp;
 
-unsigned char tmp_ix, tmp_iy;
+uint8_t tmp_ix, tmp_iy;
 
-const char keys[] = { 
+const uint8_t keys[] = { 
 	0xE8, // ?
 	0xC2, // X
 	0xC8, // *
@@ -124,14 +151,14 @@ void char_init() {
 #define REDUCE_DX {if (dx>1) dx=1; else if (dx<-1) dx=-1; else dx = 0;}
 #define REDUCE_DY {if (dy>1) dy=1; else if (dy<-1) dy=-1; else dx = 0;}
 
-unsigned char mag(signed char x) {
+uint8_t mag(int8_t x) {
 	if (x > 0)
 		return x;
 	else
 		return -x;
 }
 
-void face(unsigned char direction)
+void face(uint8_t direction)
 {
 	char_facing = 1;
 	char_mask_tmp = 1;
@@ -153,16 +180,20 @@ void face(unsigned char direction)
 
 void char_move(void) {
 
-	unsigned char ret = 0;
-	signed char dx = 0;
-	signed char dy = 0;
+	uint8_t ret = 0;
+	int8_t dx = 0;
+	int8_t dy = 0;
+	uint8_t obX, obY;
 
 	/* scan keys */
 	char_keyspressed = 0;
 	char_mask_tmp = 1;
 	for (tmp_ix = 0; tmp_ix < sizeof(keys) / sizeof(keys[0]); tmp_ix++)
 	{
-		if (my_os_byteAXYretX(0x79, keys[tmp_ix], 0) & 0x80) {
+		obX = keys[tmp_ix];
+		obY = 0;
+		xos_byte_ret(0x79, &obX, &obY);
+		if (obX & 0x80) {
 			char_keyspressed |= char_mask_tmp;
 		}
 
@@ -366,27 +397,57 @@ nomove:
 
 }
 
+uint8_t prev_cfs_to;
 
-void main(void) {
+uint8_t dblbuf_enable;
+uint8_t dblbuf_flag;
+
+void scr_flip() {
+	if (!dblbuf_enable) {
+		dblbuf_flag = 0;
+		WR8_CS_BLIT_ADDR_C_BANK((uint32_t)DMA_SCR_SHADOW >> 16);
+		dma_copy_block(1, (void *)(((uint32_t)DMA_SCR_SHADOW)+0x3000), (void *)0xFF3000,0x5000);
+	}
+	else if (dblbuf_flag == 0) {
+		dblbuf_flag = 1;
+		WR8_CS_BLIT_ADDR_C_BANK(0xFB);
+		WR8_CS_SEQCTL_IX(2);	
+		WR8_CS_SEQCTL_VAL(0);	
+	} else {
+		dblbuf_flag = 0;
+		WR8_CS_BLIT_ADDR_C_BANK(0xFA);
+		WR8_CS_SEQCTL_IX(2);	
+		WR8_CS_SEQCTL_VAL(1);			
+	}
+}
+
+BOOL room_exit_next = FALSE;
+
+int main(void) {
+
+
+	setvbuf(stdout, NULL, _IONBF, 0);
+
+	xos_wrch(22);
+	xos_wrch(2);
 
 	room_exit = 0;
-
-	//naughty - set jim devno but don't save old
-	*((unsigned char *)0xEE) = JIM_DEVNO_BLITTER;
-	*((unsigned char *)fred_JIM_DEVNO) = JIM_DEVNO_BLITTER;
-	*((unsigned char *)fred_JIM_PAGE_LO) = jim_page_CHIPSET & 0xFF;
-	*((unsigned char *)fred_JIM_PAGE_HI) = jim_page_CHIPSET >> 8;
-
+	room_exit_next = 0;
 
 	set_map(&home_def);
 	set_offset(0,0);
 
-
-	dma_clear(DMA_SCR_SHADOW, 0, 0x5000-1);
+	dblbuf_enable = dblbuf_detect();
+	dblbuf_flag = 0;
+	scr_flip();
 
 	spr_init();
 
 	// draw background
+	draw_map(map_ptr_offset);
+	draw_front_nosave(0x02);
+	// draw background on 2nd buffer
+	scr_flip();
 	draw_map(map_ptr_offset);
 	draw_front_nosave(0x02);
 
@@ -397,21 +458,22 @@ void main(void) {
 
 	while (1) {
 		wait_vsync();
+		scr_flip();
 
-		dma_shadow2_scr();
 
-		spr_restore();
+		spr_restore(dblbuf_flag);
 
-		if (room_exit)
+		if (room_exit || room_exit_next)
 		{
 			// re draw background
 			draw_map(map_ptr_offset);
 			draw_front_nosave(0x02);
 
+			room_exit_next = room_exit && dblbuf_enable;
 			room_exit = 0;
 		}
 
-		spr_save_start();
+		spr_save_start(dblbuf_flag);
 
 
 		char_move();
@@ -422,6 +484,7 @@ void main(void) {
 
 		draw_front(0x01);
 
+		spr_save_end(dblbuf_flag);
 
 		framectr++;
 	}

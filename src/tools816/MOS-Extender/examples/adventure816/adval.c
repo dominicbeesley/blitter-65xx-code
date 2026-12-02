@@ -23,28 +23,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-unsigned char adval8(unsigned int channel){
-	asm("	ldy	#%o", channel);
-	asm("	lda	(sp),y");
-	asm("	tax");
-	asm("	iny");
-	asm("	lda	(sp),y");
-	asm("	tay");
-	asm("   lda	#$80");
-	asm("	jsr	$FFF4");
-	asm("	tya");
-	asm("	eor	#$FF");
-	asm("	clc");
-	asm("	adc	#$80");
-	asm("	cmp	#$80");
-	asm("	ror	a");
-	asm("	cmp	#$80");
-	asm("	ror	a");
-	asm("	cmp	#$80");
-	asm("	ror	a");
-	asm("	cmp	#$80");
-	asm("	ror	a");
-	asm("	cmp	#$80");
-	asm("	ror	a");
-	asm("	ldx	#0");
-}
+#include "oslib-ext.h"
+
+unsigned char adval8(__reg("a") unsigned int channel) =
+"\t\ttax			\n"
+"\t\txba			\n"
+"\t\ttay			\n"
+"\t\tlda #$80			\n"
+"\t\tcop #$06			\n"
+"\t\ttya			\n"
+"\t\txba			\n"
+"\t\tclc			\n"
+"\t\tadc #$8000			\n"
+"\t\tcmp #$8000			\n"
+"\t\tror a			\n"
+"\t\tcmp #$8000			\n"
+"\t\tror a			\n"
+"\t\tcmp #$8000			\n"
+"\t\tror a			\n"
+"\t\tcmp #$8000			\n"
+"\t\tror a			\n"
+"\t\tcmp #$8000			\n"
+"\t\tror a			\n"
+"\t\tand #$FF00			\n"
+"\t\txba			\n"
+;

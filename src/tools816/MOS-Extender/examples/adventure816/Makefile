@@ -6,7 +6,7 @@
 # $(BUILD)/<prog>_c.s, kept for reading and linting, then assembled and linked
 # with that program's hand-written .s files and the generated map data.
 
-TARGETS=	loader wander		# game: not ported yet
+TARGETS=	loader wander game
 
 SSD=$(SSDS)/advent816.ssd
 
@@ -48,10 +48,10 @@ $(MOSEXT_BIN): FORCE
 
 #----------------------------------------------------------------- programs
 # per program: C files (compiled together), .s files, and map data or not
-game_C=		game dma tile_map adval sprite screenmaths draw_map
-game_S=		startup
+game_C=		game   dma tile_map sprite draw_map adval
+game_S=		startup screenmaths
 game_MAPS=	yes
-wander_C=	wander dma sprite text tile_map draw_map
+wander_C=	wander dma tile_map sprite draw_map text
 wander_S=	startup screenmaths
 wander_MAPS=	yes
 loader_C=	loader dma
