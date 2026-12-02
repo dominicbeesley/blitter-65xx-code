@@ -56,11 +56,11 @@ extern char tilemap[];
 #define COLL_SPR_SZ	((2*24)+(8*24))			// size of spr
 #define COLL_SPR_MASK_BYTES_PER_LINE 2
 
-#define DMA_SPR_SAVE	((void *)0x130000)			// save area for sprites bitmaps
-#define SPR_SAVE_MAX	80				// max sprites that can be saved per frame
+#define DMA_SPR_SAVE0	((void *)0x130000)			// save area for sprites bitmaps
+#define DMA_SPR_SAVE1	((void *)0x140000)			// save area for sprites bitmaps
+#define SPR_SAVE_MAX	160				// max sprites that can be saved per frame
 
 #define DMA_SCR_SHADOW	((void *)0x140000)			// draw to this screen then blit to SYS
-//#define DMA_SCR_SHADOW	0xFF3000L			// draw to this screen then blit to SYS
 
 #define ROOM_SZ_Y	10
 #define ROOM_SZ_X	10

@@ -24,14 +24,13 @@
 
 
 
-DMA_BACK_SPR		:=	$010000
-DMA_FRONT_SPR		:=	$020000
+DMA_BACK_SPR		:=	$110000
+DMA_FRONT_SPR		:=	$120000
 FRONT_SPR_MO		:=	(8*16)				; mask offset from start of spr
 FRONT_SPR_SZ		:=	(2*16)+(8*16)			; size of spr
 
-DMA_SPR_SAVE		:=	$030000				; save area for sprites
+DMA_SPR_SAVE		:=	$130000				; save area for sprites
 
-DMA_SCR_SHADOW		:=	$040000				; draw to this screen then blit to SYS
 
 TILE_X_SZ		:=	16
 TILE_Y_SZ		:=	24

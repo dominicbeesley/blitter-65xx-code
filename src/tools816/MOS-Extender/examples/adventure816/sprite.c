@@ -41,7 +41,6 @@ DECL_RD16(RD16_CS_BLIT_ADDR_E, CS_BLIT_ADDR_E)
 DECL_WR16(WR16_CS_BLIT_ADDR_A, CS_BLIT_ADDR_A)
 DECL_WR16(WR16_CS_BLIT_ADDR_B, CS_BLIT_ADDR_B)
 DECL_WR16(WR16_CS_BLIT_ADDR_C, CS_BLIT_ADDR_C)
-DECL_WR16(WR16_CS_BLIT_ADDR_D, CS_BLIT_ADDR_D)
 DECL_WR16(WR16_CS_BLIT_STRIDE_A, CS_BLIT_STRIDE_A)
 DECL_WR16(WR16_CS_BLIT_STRIDE_B, CS_BLIT_STRIDE_B)
 DECL_WR16(WR16_CS_BLIT_STRIDE_C, CS_BLIT_STRIDE_C)
@@ -49,8 +48,6 @@ DECL_WR16(WR16_CS_BLIT_STRIDE_D, CS_BLIT_STRIDE_D)
 DECL_WR32(WR32_CS_BLIT_ADDR_E, CS_BLIT_ADDR_E)
 DECL_WR8(WR8_CS_BLIT_ADDR_A_BANK, CS_BLIT_ADDR_A+2)
 DECL_WR8(WR8_CS_BLIT_ADDR_B_BANK, CS_BLIT_ADDR_B+2)
-DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
-DECL_WR8(WR8_CS_BLIT_ADDR_D_BANK, CS_BLIT_ADDR_D+2)
 DECL_WR8(WR8_CS_BLIT_BLITCON, CS_BLIT_BLITCON)
 DECL_WR8(WR8_CS_BLIT_FUNCGEN, CS_BLIT_FUNCGEN)
 DECL_WR8(WR8_CS_BLIT_HEIGHT, CS_BLIT_HEIGHT)
@@ -67,8 +64,9 @@ typedef struct spr_save {
 	uint8_t h;
 } spr_save;
 
-spr_save* ptr_spr_save;
-spr_save spr_save_block[SPR_SAVE_MAX];
+spr_save* ptr_spr_save_cur;
+spr_save* ptr_spr_save[2];
+spr_save spr_save_block[2][SPR_SAVE_MAX];
 
 //	scr_dma_addr16	- the address to plot to in screen ram (low 15 bits only)
 //	w		- width in char cells-1
@@ -79,16 +77,15 @@ void spr_save_and_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_
 
 	// plot address
 	WR16_CS_BLIT_ADDR_C(scr_dma_addr16);
-	//SET_DMA_WORD(CS_BLIT_ADDR_D, scr_dma_addr16); //TODO: NEWABI
 
-	if (ptr_spr_save >= &spr_save_block[SPR_SAVE_MAX])
-		OS_BRK(0xFF, "SPR SAVE AREA FULL");
+//	if (ptr_spr_save >= &spr_save_block[SPR_SAVE_MAX])
+//		OS_BRK(0xFF, "SPR SAVE AREA FULL");
 
-	ptr_spr_save->scr_addr_16 = scr_dma_addr16;
-	ptr_spr_save->bit_addr_16 = RD16_CS_BLIT_ADDR_E();
-	ptr_spr_save->w = w;
-	ptr_spr_save->h = h;
-	ptr_spr_save++;
+	ptr_spr_save_cur->scr_addr_16 = scr_dma_addr16;
+	ptr_spr_save_cur->bit_addr_16 = RD16_CS_BLIT_ADDR_E();
+	ptr_spr_save_cur->w = w;
+	ptr_spr_save_cur->h = h;
+	ptr_spr_save_cur++;
 
 	WR8_CS_BLIT_WIDTH(w);
 	WR8_CS_BLIT_HEIGHT(h);	
@@ -108,7 +105,6 @@ void spr_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_addr16)
 
 	// plot address
 	WR16_CS_BLIT_ADDR_C(scr_dma_addr16);
-	WR16_CS_BLIT_ADDR_D(scr_dma_addr16);
 
 	WR8_CS_BLIT_WIDTH(w);
 	WR8_CS_BLIT_HEIGHT(h);	
@@ -220,50 +216,61 @@ void spr_plotXY(int16_t _x, int16_t _y, uint8_t _w, uint8_t _h)
 		
 
 void spr_restore_init() {
-	ptr_spr_save = NULL;
+	ptr_spr_save[0] = NULL;
+	ptr_spr_save[1] = NULL;
 }
 
-void spr_restore() {
+void spr_restore(int dblbuf) {
 
-	if (!ptr_spr_save)
+	ptr_spr_save_cur = ptr_spr_save[dblbuf];
+	spr_save *base = &spr_save_block[dblbuf][0];
+
+	if (!ptr_spr_save_cur)
 		return;
 
 	WR8_CS_BLIT_FUNCGEN(0xCC);			//just plot B
-	WR8_CS_BLIT_ADDR_D_BANK(((uint32_t)DMA_SCR_SHADOW) >> 16);
 	WR16_CS_BLIT_STRIDE_C(SCREEN_D_STRIDE);		//screen stride
-	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_SPR_SAVE) >> 16);		//start of saved bitmaps
+	if (dblbuf)
+		WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_SPR_SAVE1) >> 16);		//start of saved bitmaps
+	else
+		WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_SPR_SAVE0) >> 16);		//start of saved bitmaps
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
 	WR8_CS_BLIT_SHIFT_A(0);
 	
 
-	while (ptr_spr_save > spr_save_block) {
-		ptr_spr_save--;
-		WR16_CS_BLIT_ADDR_B(ptr_spr_save->bit_addr_16);
-		WR8_CS_BLIT_WIDTH(ptr_spr_save->w);
-		WR8_CS_BLIT_HEIGHT(ptr_spr_save->h);
-		WR16_CS_BLIT_STRIDE_B(ptr_spr_save->w+1);
-		WR16_CS_BLIT_ADDR_D(ptr_spr_save->scr_addr_16);
+	while (ptr_spr_save_cur > base) {
+		ptr_spr_save_cur--;
+		WR16_CS_BLIT_ADDR_B(ptr_spr_save_cur->bit_addr_16);
+		WR8_CS_BLIT_WIDTH(ptr_spr_save_cur->w);
+		WR8_CS_BLIT_HEIGHT(ptr_spr_save_cur->h);
+		WR16_CS_BLIT_STRIDE_B(ptr_spr_save_cur->w+1);
+		WR16_CS_BLIT_ADDR_C(ptr_spr_save_cur->scr_addr_16);
 		WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP);
 	}
 
-	ptr_spr_save = 0;
+	ptr_spr_save[dblbuf] = 0;
 }
 
 void spr_init() {
-	WR8_CS_BLIT_ADDR_C_BANK((uint32_t)DMA_SCR_SHADOW >> 16);
-//	SET_DMA_BYTE(CS_BLIT_ADDR_D+2, DMA_SCR_SHADOW >> 16); //TODO: REMOVE NEWABI
 }
 
-void spr_save_start() {
+void spr_save_start(int dblbuf) {
 	// set up channel E pointer and ptr_spr_save
-	WR32_CS_BLIT_ADDR_E((uint32_t)(DMA_SPR_SAVE));
-	WR16_CS_BLIT_STRIDE_C(SCREEN_D_STRIDE);
-	//SET_DMA_WORD(CS_BLIT_STRIDE_D, SCREEN_D_STRIDE); //TODO: REMOVE NEWABI
+	if (dblbuf)
+		WR32_CS_BLIT_ADDR_E((uint32_t)(DMA_SPR_SAVE1));
+	else
+		WR32_CS_BLIT_ADDR_E((uint32_t)(DMA_SPR_SAVE0));
 
 		// setup screen block in dma
-	ptr_spr_save = spr_save_block;
+	ptr_spr_save_cur = &spr_save_block[dblbuf][0];
+	ptr_spr_save[dblbuf] = ptr_spr_save_cur;
+
 }
 
+
+void spr_save_end(int dblbuf) {
+	ptr_spr_save[dblbuf] = ptr_spr_save_cur;
+}
 
 void charac_spr_plot_start() {
 	WR8_CS_BLIT_ADDR_A_BANK((uint32_t)DMA_CHARAC_SPR >> 16);

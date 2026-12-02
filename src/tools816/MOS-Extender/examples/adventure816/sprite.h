@@ -29,8 +29,9 @@ SOFTWARE.
 extern void spr_plotXY(int16_t x, int16_t y, uint8_t w, uint8_t h);
 
 extern void spr_restore_init();
-extern void spr_restore();
-extern void spr_save_start();
+extern void spr_restore(int dblbuf);
+extern void spr_save_start(int dblbuf);
+extern void spr_save_end(int dblbuf);
 
 extern void spr_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_addr16);
 extern void spr_save_and_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_addr16);
