@@ -29,7 +29,7 @@ SOFTWARE.
 
 #include "oslib-ext.h"
 
-#include "hardware.h"
+#include "hardware816.h"
 #include "adv_globals.h"
 #include "dma.h"
 
@@ -42,6 +42,7 @@ SOFTWARE.
 #include "all_maps.h"
 
 
+DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {

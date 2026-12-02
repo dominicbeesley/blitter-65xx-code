@@ -13,9 +13,8 @@ DECL_WR8(WR8_CS_BLIT_WIDTH, CS_BLIT_WIDTH)
 DECL_WR8(WR8_CS_BLIT_FUNCGEN, CS_BLIT_FUNCGEN)
 DECL_WR8(WR8_CS_BLIT_BLITCON, CS_BLIT_BLITCON)
 DECL_WR16(WR16_CS_BLIT_ADDR_B, CS_BLIT_ADDR_B)
-DECL_WR16(WR16_CS_BLIT_ADDR_D, CS_BLIT_ADDR_D)
+DECL_WR16(WR16_CS_BLIT_ADDR_C, CS_BLIT_ADDR_C)
 DECL_WR8(WR8_CS_BLIT_ADDR_B_BANK, CS_BLIT_ADDR_B+2)
-DECL_WR8(WR8_CS_BLIT_ADDR_D_BANK, CS_BLIT_ADDR_D+2)
 
 void draw_map(uint8_t *p)
 {
@@ -30,7 +29,6 @@ void draw_map(uint8_t *p)
 	
 	scr = XY_to_dma_scr_adr16(0, 0);
 	
-	WR8_CS_BLIT_ADDR_D_BANK(((uint32_t)DMA_SCR_SHADOW) >> 16);
 	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_BACK_SPR) >> 16);
 	
 	for (rows = ROOM_SZ_Y; rows; rows--) {
@@ -39,7 +37,7 @@ void draw_map(uint8_t *p)
 			if (t) {
 				uint16_t u = (uint16_t)(t - 1) << 6; 
 				WR16_CS_BLIT_ADDR_B(u+u+u); 
-				WR16_CS_BLIT_ADDR_D(scr);
+				WR16_CS_BLIT_ADDR_C(scr);
 				WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP);
 			}
 			scr += 64;
