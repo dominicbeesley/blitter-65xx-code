@@ -69,12 +69,19 @@ VASM_DIRS = {
     "else": ".else", "elif": ".elseif", "endif": ".endif", "endc": ".endif",
     "include": ".include",
     "byte": ".byte", "db": ".byte", "dfb": ".byte", "fcb": ".byte",
+    "defb": ".byte", "defm": ".byte",
     "text": ".byte", "asc": ".byte", "string": ".byte", "data": ".byte",
     "word": ".word", "dw": ".word", "addr": ".word", "wor": ".word",
-    "long": ".dword", "dl": ".dword", "blk": ".res", "ds": ".res",
+    "da": ".word", "defw": ".word", "dfw": ".word",
+    "defp": ".faraddr",
+    "long": ".dword", "dl": ".dword", "dd": ".dword", "defl": ".dword",
+    "blk": ".res", "ds": ".res",
     "dsb": ".res", "res": ".res", "fill": ".res", "spc": ".res",
     "bss": ".res", "incbin": ".res", "dc": ".byte", "dc.b": ".byte",
     "dc.w": ".word", "dc.l": ".dword",
+    # reserve directives: read as data only, the size isn't modelled
+    "defs": ".res", "blkw": ".res", "blkl": ".res", "dsw": ".res",
+    "dsl": ".res",
 }
 VASM_EQU = {"=", ":=", "equ", "set", "ezp", "eqo"}
 
