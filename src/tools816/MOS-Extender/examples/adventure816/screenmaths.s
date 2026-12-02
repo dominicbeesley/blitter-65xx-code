@@ -47,17 +47,17 @@ _XY_to_dma_scr_adr16:
         asl     A       
         asl     A       
         asl     A       
-        sta     r1                      ; r1 is now (y&FFF8) * $10
+        sta     <r1                     ; r1 is now (y&FFF8) * $10
 
         asl     A       
         asl     A                       ; A is now (y&FFF8) * $40
         clc
-        adc     r1                      ; A is now (y&FFF8) * $50
-        sta     r1
+        adc     <r1                     ; A is now (y&FFF8) * $50
+        sta     <r1
         tya
         and     #7
-        adc     r1
-        sta     r1
+        adc     <r1
+        sta     <r1
 
         txa                             ; A = X
         and     #$FFFE
