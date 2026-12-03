@@ -144,7 +144,10 @@ void char_init() {
 }
 
 
-
+#define OVERLAP_X (CHARAC_SZ_X / 2)
+#define OVERLAP_Y (CHARAC_SZ_Y / 2)
+#define NUDGE_X 1
+#define NUDGE_Y 1
 #define SPEED_X 2
 #define SPEED_Y 3
 
@@ -177,12 +180,14 @@ void face(uint8_t direction)
 }
 
 
+int16 nudge;
+
 
 void char_move(void) {
 
 	uint8_t ret = 0;
-	int8_t dx = 0;
-	int8_t dy = 0;
+	int16_t dx = 0;
+	int16_t dy = 0;
 	uint8_t obX, obY;
 
 	/* scan keys */
@@ -280,72 +285,54 @@ void char_move(void) {
 		char_new_y = char_y + dy;
 		char_new_x = char_x + dx;
 
-		if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
+		if (!colcheck_at(char_new_x, char_new_y))
+			goto donemove;
+
+		if (dy > 0)
+			dy = 1;
+		else if (dy < 0)
+			dy = -1;
+
+		if (dx > 0)
+			dx = 1;
+		else if (dx < 0)
+			dx = -1;
+
+		char_new_y = char_y + dy;
+		char_new_x = char_x + dx;
+
+		if (!colcheck_at(char_new_x, char_new_y))
 			goto donemove;
 
 
-		REDUCE_DX
-		REDUCE_DY
-
-		if (dx & !dy) {
-			char_new_x = char_x + dx;
-			char_new_y = char_y + dx;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;
-			char_new_y = char_y - dx;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;			
-		} else if (dy & !dx) {
-			char_new_y = char_y + dy;
-			char_new_x = char_x + dy;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;
-			char_new_x = char_x - dy;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;			
+		if (dx) {
+			nudge = OVERLAP_Y;
+			while (nudge >= 0) {
+				if (!colcheck_at(char_x + dx, char_y + nudge)) {
+					char_new_x = char_x; char_new_y = char_y + NUDGE_Y;
+					goto donemove;
+				}
+				if (!colcheck_at(char_x + dx, char_y - nudge + dy)) {
+					char_new_x = char_x; char_new_y = char_y - NUDGE_Y;
+					goto donemove;
+				}
+				nudge--;
+			}
 		}
 
-
-		if (dx && dy)
-		{
-			//try slower in same direction
-			char_new_x = char_x + dx;
-			char_new_y = char_y + dy;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;
-
-			if (char_facing & (KEY_UP | KEY_DN))
-			{
-				char_new_x = char_x;
-				char_new_y = char_y + dy;
-				if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
+		if (dy) {
+			nudge = OVERLAP_X;
+			while (nudge >= 0) {
+				if (!colcheck_at(char_x + nudge, char_y + dy)) {
+					char_new_x = char_x + NUDGE_X; char_new_y = char_y;
 					goto donemove;
-
-				char_new_x = char_x + dx;
-				char_new_y = char_y;
-				if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
+				}
+				if (!colcheck_at(char_x - nudge, char_y + dy)) {
+					char_new_x = char_x - NUDGE_X; char_new_y = char_y;
 					goto donemove;
+				}
+				nudge--;
 			}
-			else
-			{
-				char_new_x = char_x + dx;
-				char_new_y = char_y;
-				if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-					goto donemove;
-				
-				char_new_x = char_x;
-				char_new_y = char_y + dy;
-				if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-					goto donemove;
-			}
-
-
-
-		} else if (dx || dy) {
-			char_new_x = char_x + dx;
-			char_new_y = char_y + dy;
-			if (!colcheck_at(char_x, char_y, char_new_x, char_new_y))
-				goto donemove;
 		}
 
 

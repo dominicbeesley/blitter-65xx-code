@@ -348,7 +348,7 @@ uint8_t colcheck(
 
 //x in map coordinates
 //y in map coordinates
-uint16_t colcheck_at(int16_t old_x, int16_t old_y, int16_t new_x, int16_t new_y)
+uint16_t colcheck_at(int16_t new_x, int16_t new_y)
 {
 	//check for collision with tiles
 	uint8_t col = 0;
