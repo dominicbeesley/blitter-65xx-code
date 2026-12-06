@@ -132,6 +132,7 @@ void draw_front_nosave(uint8_t flags) {
 	scr_addr16 = XY_to_dma_scr_adr16(0,0);
 
 	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
 	WR8_CS_BLIT_MASK_FIRST(0xFF);
 	WR8_CS_BLIT_MASK_LAST(0xFF);
 
@@ -172,6 +173,7 @@ void draw_front(uint8_t flags) {
 	scr_addr16 = XY_to_dma_scr_adr16(0,0);
 
 	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
 	WR8_CS_BLIT_MASK_FIRST(0xFF);
 	WR8_CS_BLIT_MASK_LAST(0xFF);
 
@@ -212,6 +214,7 @@ void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB) {
 
 	scr_addr16 = XY_to_dma_scr_adr16(x *TILE_X_SZ, y * TILE_Y_SZ);
 	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
 	WR8_CS_BLIT_MASK_FIRST(0xFF);
 	WR8_CS_BLIT_MASK_LAST(0xFF);
 
@@ -224,6 +227,10 @@ void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB) {
 
 
 struct mapdef_object *cur_obj;
+
+// debug: set to highlight the colliding tile found by the next colcheck_at
+// call only (the first probe of a move, not every nudge probe)
+uint8_t colcheck_hilite;
 
 uint8_t colcheck(
 	uint8_t charspr_ix, 
@@ -264,7 +271,7 @@ uint8_t colcheck(
 			offsy++;			
 		}
 
-		while (offsx > 8) {
+		while (offsx >= 8) {
 			coll_addr++;
 			bw--;			
 			if (bw == 0)
@@ -272,7 +279,7 @@ uint8_t colcheck(
 			offsx-=8;
 		}
 
-		while (offsx < -8) {
+		while (offsx <= -8) {
 			ch_addr++;
 			bw--;			
 			if (bw == 0)
@@ -313,6 +320,9 @@ uint8_t colcheck(
 		WR8_CS_BLIT_FUNCGEN(0xC0); //A&B
 		WR8_CS_BLIT_BLITCON(BLITCON_EXEC_A | BLITCON_EXEC_B);
 		WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_MODE_1BBP + BLITCON_ACT_COLLIDE);
+		// the CPU is halted until the blit is done, so B's shift can go
+		// back to 0 here: everything else assumes SHIFT_B = 0
+		WR8_CS_BLIT_SHIFT_B(0);
 
 		//check result -- bodge using a function to get round ca65's lack of volatile
 		if (getbltcon() & BLITCON_ACT_COLLIDE)
@@ -339,6 +349,8 @@ uint8_t colcheck(
 		}
 
 
+		// tiles off the room (negative or past the edge) aren't on screen
+		if (colcheck_hilite && x >= 0 && x < ROOM_SZ_X && y >= 0 && y < ROOM_SZ_Y)
 		draw_front_collide(x,y,coll,0xF0);
 
 		return coll;
@@ -346,17 +358,27 @@ uint8_t colcheck(
 		return 0;
 }
 
-//x in map coordinates
-//y in map coordinates
-uint16_t colcheck_at(int16_t new_x, int16_t new_y)
+//new_x, new_y: character position in pixels relative to the room's top left
+//(can be negative near the left/top edge)
+static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y)
 {
 	//check for collision with tiles
-	uint8_t col = 0;
-	uint8_t x = new_x / TILE_X_SZ;
-	uint8_t y = new_y / TILE_Y_SZ;
-	uint8_t xx = new_x % TILE_X_SZ;
-	uint8_t yy = new_y % TILE_Y_SZ;
+	uint8_t col;
+	// tile and offset into it, rounded down (C division rounds towards 0,
+	// which for -3 would give tile 0 offset -3 rather than tile -1 offset 13)
+	int8_t x = new_x / TILE_X_SZ;
+	int8_t y = new_y / TILE_Y_SZ;
+	int8_t xx = new_x % TILE_X_SZ;
+	int8_t yy = new_y % TILE_Y_SZ;
 
+	if (xx < 0) {
+		xx += TILE_X_SZ;
+		x--;
+	}
+	if (yy < 0) {
+		yy += TILE_Y_SZ;
+		y--;
+	}
 	
 	col = colcheck(CHARAC_COL,x,y,xx,yy);
 	if (col)
@@ -377,6 +399,13 @@ uint16_t colcheck_at(int16_t new_x, int16_t new_y)
 			return col;
 	}
 	return 0;
+}
+
+uint16_t colcheck_at(int16_t new_x, int16_t new_y)
+{
+	uint16_t col = colcheck_tiles(new_x, new_y);
+	colcheck_hilite = 0;
+	return col;
 }
 
 

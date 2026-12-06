@@ -94,7 +94,6 @@ void debug(unsigned int x)
 }
 
 
-int16_t char_new_y, char_new_x;
 uint8_t charspr_ix, charspr_offs;
 uint16_t framectr;
 
@@ -144,15 +143,12 @@ void char_init() {
 }
 
 
-#define OVERLAP_X (CHARAC_SZ_X / 2)
+#define OVERLAP_X (CHARAC_SZ_X / 2)	// furthest sideways a gap is looked for
 #define OVERLAP_Y (CHARAC_SZ_Y / 2)
-#define NUDGE_X 1
-#define NUDGE_Y 1
+#define NUDGE_X SPEED_X			// most pixels nudged sideways per frame
+#define NUDGE_Y SPEED_Y
 #define SPEED_X 2
 #define SPEED_Y 3
-
-#define REDUCE_DX {if (dx>1) dx=1; else if (dx<-1) dx=-1; else dx = 0;}
-#define REDUCE_DY {if (dy>1) dy=1; else if (dy<-1) dy=-1; else dx = 0;}
 
 uint8_t mag(int8_t x) {
 	if (x > 0)
@@ -180,7 +176,103 @@ void face(uint8_t direction)
 }
 
 
-int16 nudge;
+// Try to move the character to (x, y). Returns 1 if the spot was free.
+// A teleport inside colcheck sets room_exit and char_x/char_y itself, so
+// leave those alone then; callers stop as soon as room_exit is set.
+static uint8_t try_move(int16_t x, int16_t y) {
+	if (colcheck_at(x, y))
+		return 0;
+	if (!room_exit) {
+		char_x = x;
+		char_y = y;
+	}
+	return 1;
+}
+
+// Move up to n pixels in steps of (sx, sy), stopping at the first blocked
+// pixel. Returns the number of pixels moved.
+static uint8_t step(int8_t sx, int8_t sy, uint8_t n) {
+	uint8_t moved = 0;
+	while (moved < n && !room_exit && try_move(char_x + sx, char_y + sy))
+		moved++;
+	return moved;
+}
+
+static int8_t sign(int16_t v);
+
+// Where the last nudge search found no gap: pushing into a flat wall gives
+// the same answer every frame, so don't repeat the search until the
+// character or the direction changes.
+static int16_t nogap_x, nogap_y;
+static int8_t nogap_sx, nogap_sy;
+
+// The way ahead (sx, sy) is blocked. Look for the nearest sideways offset d
+// (along +-(px, py), up to "overlap" pixels) at which one pixel ahead would
+// be clear. If there is one, slide towards it by at most d (no overshoot)
+// and n pixels, then go on forwards up to "fwd" pixels in the same frame, so
+// rounding a corner is one smooth diagonal glide. Nearest first, so the
+// choice doesn't flip between frames. Returns 1 if it moved.
+static uint8_t nudge(int8_t sx, int8_t sy, int8_t px, int8_t py,
+		uint8_t overlap, uint8_t n, uint8_t fwd) {
+	uint8_t d;
+	int8_t side;
+
+	if (char_x == nogap_x && char_y == nogap_y
+	    && sx == nogap_sx && sy == nogap_sy)
+		return 0;
+
+	for (d = 1; d <= overlap; d++) {
+		for (side = 1; side >= -1; side -= 2) {
+			if (!colcheck_at(char_x + sx + side * px * d,
+					 char_y + sy + side * py * d)
+			    && step(side * px, side * py, d < n ? d : n)) {
+				if (!room_exit)
+					step(sx, sy, fwd);
+			return 1;
+			}
+		if (room_exit)
+			return 1;
+		}
+	}
+
+	nogap_x = char_x;
+	nogap_y = char_y;
+	nogap_sx = sx;
+	nogap_sy = sy;
+	return 0;
+}
+
+// The full step (dx, dy) is blocked; only now do the finer checks.
+static uint8_t blocked_move(int16_t dx, int16_t dy) {
+	uint8_t moved;
+
+	if (dx && dy) {
+		// diagonal: slide along the wall on whichever axis is clear
+		if (try_move(char_x + dx, char_y) || room_exit)
+			return 1;
+		if (try_move(char_x, char_y + dy) || room_exit)
+			return 1;
+		// neither: close up to the corner a pixel at a time
+		moved = step(sign(dx), 0, mag(dx) - 1);
+		if (!room_exit)
+			moved += step(0, sign(dy), mag(dy) - 1);
+		return moved;
+	}
+
+	// one axis: try to slip round the obstacle first
+	if (dx) {
+		if (nudge(sign(dx), 0, 0, 1, OVERLAP_Y, NUDGE_Y, mag(dx)) || room_exit)
+			return 1;
+		return step(sign(dx), 0, mag(dx) - 1);	// no gap: close up to it
+	}
+	if (nudge(0, sign(dy), 1, 0, OVERLAP_X, NUDGE_X, mag(dy)) || room_exit)
+		return 1;
+	return step(0, sign(dy), mag(dy) - 1);
+}
+
+static int8_t sign(int16_t v) {
+	return (v > 0) - (v < 0);
+}
 
 
 void char_move(void) {
@@ -237,12 +329,12 @@ void char_move(void) {
 
 	if (joy) {
 		/* joystick control */
-		dx = adval8(1);
+		dx = (int8_t)adval8(1);	// signed -4..3 returned as unsigned char
 		if (dx > 0)
 			dx--;
 		else if (dx < 0)
 			dx++;
-		dy = adval8(2);
+		dy = (int8_t)adval8(2);	// signed -4..3 returned as unsigned char
 		if (dy > 0)
 			dy--;
 		else if (dy < 0)
@@ -282,74 +374,23 @@ void char_move(void) {
 		dy = -SPEED_Y;
 
 	if (dx || dy) {
-		char_new_y = char_y + dy;
-		char_new_x = char_x + dx;
+		uint8_t moved;
 
-		if (!colcheck_at(char_new_x, char_new_y))
-			goto donemove;
+		colcheck_hilite = 1;	// debug: show the tile hit by the first probe
 
-		if (dy > 0)
-			dy = 1;
-		else if (dy < 0)
-			dy = -1;
-
-		if (dx > 0)
-			dx = 1;
-		else if (dx < 0)
-			dx = -1;
-
-		char_new_y = char_y + dy;
-		char_new_x = char_x + dx;
-
-		if (!colcheck_at(char_new_x, char_new_y))
-			goto donemove;
-
-
-		if (dx) {
-			nudge = OVERLAP_Y;
-			while (nudge >= 0) {
-				if (!colcheck_at(char_x + dx, char_y + nudge)) {
-					char_new_x = char_x; char_new_y = char_y + NUDGE_Y;
-					goto donemove;
-				}
-				if (!colcheck_at(char_x + dx, char_y - nudge + dy)) {
-					char_new_x = char_x; char_new_y = char_y - NUDGE_Y;
-					goto donemove;
-				}
-				nudge--;
-			}
-		}
-
-		if (dy) {
-			nudge = OVERLAP_X;
-			while (nudge >= 0) {
-				if (!colcheck_at(char_x + nudge, char_y + dy)) {
-					char_new_x = char_x + NUDGE_X; char_new_y = char_y;
-					goto donemove;
-				}
-				if (!colcheck_at(char_x - nudge, char_y + dy)) {
-					char_new_x = char_x - NUDGE_X; char_new_y = char_y;
-					goto donemove;
-				}
-				nudge--;
-			}
-		}
-
-
-		charspr_ix=0;
-		goto nomove;
-donemove:
-
+		// the usual case: the whole step is clear, one check
+		moved = try_move(char_x + dx, char_y + dy);
+		if (!moved && !room_exit)
+			moved = blocked_move(dx, dy);
 		if (room_exit)
 			return;
 
-		char_x = char_new_x;
-		char_y = char_new_y;	
-
+		if (moved) {
 		charspr_ix++;
 		charspr_ix&=0xF;
+		} else
+			charspr_ix=0;
 
-nomove:
 		if (char_x > ROOM_SZ_X*TILE_X_SZ)
 		{
 			char_x -= ROOM_SZ_X * TILE_X_SZ;

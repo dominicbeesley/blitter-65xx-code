@@ -130,6 +130,8 @@ static signed char h;
 void spr_plotXY(int16_t _x, int16_t _y, uint8_t _w, uint8_t _h)
 {
 
+	WR8_CS_BLIT_SHIFT_B(0);
+
 	h=_h;
 	w=_w;
 	y=_y;
