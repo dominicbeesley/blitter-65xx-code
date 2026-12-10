@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="24" infinite="0" nextlayerid="4" nextobjectid="5">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="24" infinite="0" nextlayerid="6" nextobjectid="6">
  <properties>
   <property name="map-south" value="home3"/>
   <property name="map-west" value="home"/>
@@ -7,7 +7,7 @@
  <tileset firstgid="1" source="home.tsx"/>
  <tileset firstgid="1441" source="house_int.tsx"/>
  <tileset firstgid="2441" source="collisions.tsx"/>
- <layer id="1" name="Tile Layer 1" width="30" height="30" visible="0">
+ <layer id="1" name="Tile Layer 1" width="30" height="30">
   <data encoding="csv">
 406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,
 406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,406,243,244,244,244,244,244,244,245,406,406,
@@ -109,4 +109,11 @@
 2441,2441,2441,2441,2441,2441,2441,2441,2441,2441,2441,0,0,0,0,0,0,0,0,2441,2441,2441,2441,2441,2441,2441,2441,2441,2441,2441
 </data>
  </layer>
+ <objectgroup id="4" name="objects">
+  <object id="5" type="teleport" gid="2465" x="112.651" y="46.836" width="16" height="24">
+   <properties>
+    <property name="teleport" value="&amp;house_int1_def,17,2"/>
+   </properties>
+  </object>
+ </objectgroup>
 </map>

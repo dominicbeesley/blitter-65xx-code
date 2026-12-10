@@ -138,6 +138,10 @@ $(TILES_DIR)/over.collide.til &: \
 $(TILES_DIR)/charac.til: maps/character.tilecuts.xml src-graphics/character.png
 	$(SCRIPTS)/tilecutter.py maps/character.tilecuts.xml $(shell pwd) $(TILES_DIR)
 
+$(TILES_DIR)/ish1.til: maps/ish1.tilecuts.xml src-graphics/ish1.png
+	$(SCRIPTS)/tilecutter.py maps/ish1.tilecuts.xml $(shell pwd) $(TILES_DIR)
+
+
 $(TILES_DIR)/%.rle: $(TILES_DIR)/%.til scripts/runlengthencode.pl
 	scripts/runlengthencode.pl $< $@
 
@@ -145,7 +149,8 @@ $(TILES_DIR)/%.map.rle: $(TILES_DIR)/%.map scripts/runlengthencode.pl
 	scripts/runlengthencode.pl $< $@
 
 # files on the disc: name on disc, then file
-DISC_TILES=	T.CHARAC:charac.rle \
+DISC_TILES=	T.ISH1:ish1.rle \
+		T.CHARC:charac.rle \
 		P.MAIN:over.pal \
 		T.OBACK:over.back.rle \
 		T.OFRONT:over.front.rle \

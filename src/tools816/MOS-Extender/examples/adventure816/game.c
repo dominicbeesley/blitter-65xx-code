@@ -507,7 +507,7 @@ int main(void) {
 		char_move();
 
 		charac_spr_plot_start();
-		charac_spr_plot(char_x, char_y, 16);
+		charac_spr_plot(char_x, char_y, 16); // shadow
 		charac_spr_plot(char_x, char_y, charspr_offs + (charspr_ix >> 2));
 
 		draw_front(0x01);

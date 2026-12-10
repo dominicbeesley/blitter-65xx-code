@@ -131,7 +131,7 @@ void rle_load(const char *filename, void *chip_addr) {
 }
 
 void loadcharactersprites(void) {
-	rle_load("T.CHARAC", DMA_CHARAC_SPR);
+	rle_load("T.ISH1", DMA_CHARAC_SPR);
 }
 
 void loadbacktiles(void) {

@@ -340,7 +340,7 @@ uint8_t colcheck(
 					char_x = TILE_X_SZ * cur_obj->data.teleport.dest_x;
 					char_y = TILE_Y_SZ * cur_obj->data.teleport.dest_y;
 
-					set_offset(cur_obj->data.teleport.dest_x / ROOM_SZ_X, cur_obj->data.teleport.dest_y / ROOM_SZ_Y);
+					set_offset(cur_obj->data.teleport.dest_x / TILE_X_SZ, cur_obj->data.teleport.dest_y / TILE_Y_SZ);
 					room_exit = 1;
 					return 0;
 				}
