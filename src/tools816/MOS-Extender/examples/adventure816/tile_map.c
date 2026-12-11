@@ -65,19 +65,22 @@ BOOL room_exit = FALSE;
 
 int16_t char_y, char_x;
 
+//debug
+int16_t ck1, ck2;
+
 
 void set_map(mapdef_t *map);
-void set_offset(int16_t x, int16_t y);
+void set_offset(BOOL force, int16_t x, int16_t y);
 
 uint8_t get_tile_at(uint8_t layer, int8_t x, int8_t y) {
-	int16_t xx = tile_off_x + x;
-	int16_t yy = tile_off_y + y;
+	int16_t xx = x;
+	int16_t yy = y;
 	
 	if (xx < 0 || xx >= map_width)
 		return 0;
 	if (yy < 0 || yy >= map_height)
 		return 0;
-	return *(uint8_t *)(map_ptr_offset + (y * map_width) + x + (layer * map_height * map_width));
+	return *(uint8_t *)(map_ptr + (y * map_width) + x + (layer * map_height * map_width));
 }
 
 
@@ -212,17 +215,22 @@ void draw_front(uint8_t flags) {
 
 void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB) {
 
-	scr_addr16 = XY_to_dma_scr_adr16(x *TILE_X_SZ, y * TILE_Y_SZ);
-	WR8_CS_BLIT_SHIFT_A(0);
-	WR8_CS_BLIT_SHIFT_B(0);
-	WR8_CS_BLIT_MASK_FIRST(0xFF);
-	WR8_CS_BLIT_MASK_LAST(0xFF);
+	x = x - tile_off_x;
+	y = y - tile_off_y;
 
-	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);
-	WR8_CS_BLIT_DATA_B(colourB);
+ 	if (x >= 0 && x < ROOM_SZ_X && y >= 0 && y < ROOM_SZ_Y) {
+		scr_addr16 = XY_to_dma_scr_adr16(x * TILE_X_SZ, y * TILE_Y_SZ);
+		WR8_CS_BLIT_SHIFT_A(0);
+		WR8_CS_BLIT_SHIFT_B(0);
+		WR8_CS_BLIT_MASK_FIRST(0xFF);
+		WR8_CS_BLIT_MASK_LAST(0xFF);
 
-	coll_spr_addr(tileno-1);
-	spr_save_and_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_C + BLITCON_EXEC_D + BLITCON_EXEC_E, scr_addr16);
+		WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);
+		WR8_CS_BLIT_DATA_B(colourB);
+
+		coll_spr_addr(tileno-1);
+		spr_save_and_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_C + BLITCON_EXEC_D + BLITCON_EXEC_E, scr_addr16);
+	}
 }
 
 
@@ -239,8 +247,10 @@ uint8_t colcheck(
 	int8_t offsx, 
 	int8_t offsy) {
 
-	coll = get_tile_at(LAYER_COLL,x,y) & 0x7F;
+	ck1++;
+	coll = get_tile_at(LAYER_COLL,x,y) & 0x7F;	
 	if (coll) {
+		ck2++;
 
 
 //		uint16_t ch_addr = ((uint16_t)DMA_CHARAC_SPR) + ((uint16_t)charspr_ix*(uint16_t)CHARAC_SPR_SZ) + CHARAC_SPR_MO; // address of character mask
@@ -333,14 +343,14 @@ uint8_t colcheck(
 
 		cur_obj = &(map_cur->objects[0]);
 		while (cur_obj->type) {
-			if (cur_obj->x == x + tile_off_x && cur_obj->y == y + tile_off_y) {
+			if (cur_obj->x == x && cur_obj->y == y) {
 				if (cur_obj->type == MAPDEF_OBJ_TYPE_TELEPORT) {
 					set_map(cur_obj->data.teleport.map);
 
 					char_x = TILE_X_SZ * cur_obj->data.teleport.dest_x;
 					char_y = TILE_Y_SZ * cur_obj->data.teleport.dest_y;
 
-					set_offset(cur_obj->data.teleport.dest_x / TILE_X_SZ, cur_obj->data.teleport.dest_y / TILE_Y_SZ);
+					set_offset(TRUE, char_x, char_y);
 					room_exit = 1;
 					return 0;
 				}
@@ -350,15 +360,15 @@ uint8_t colcheck(
 
 
 		// tiles off the room (negative or past the edge) aren't on screen
-		if (colcheck_hilite && x >= 0 && x < ROOM_SZ_X && y >= 0 && y < ROOM_SZ_Y)
-		draw_front_collide(x,y,coll,0xF0);
+		if (colcheck_hilite)
+			draw_front_collide(x,y,coll,0xF0);
 
 		return coll;
 	} else 
 		return 0;
 }
 
-//new_x, new_y: character position in pixels relative to the room's top left
+//new_x, new_y: character position in pixels relative to the map's top left
 //(can be negative near the left/top edge)
 static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y)
 {
@@ -422,33 +432,35 @@ void set_map(mapdef_t *map) {
 }
 
 
-void set_offset(int16_t x, int16_t y) {
+void set_offset(BOOL force, int16_t x, int16_t y) {
 
-	if (x >= map_width)
-	{
-		if (map_cur && map_cur->east)
-			set_map(map_cur->east);
-		x = 0;
-	} else if (x < 0) {
-		if (map_cur && map_cur->west)
-			set_map(map_cur->west);
-		x = map_width - ROOM_SZ_X;
+
+	int16_t new_tile_off_x = (char_x - (ROOM_SZ_X/2)) / TILE_X_SZ;
+	int16_t new_tile_off_y = (char_y - (ROOM_SZ_Y/2)) / TILE_Y_SZ;
+
+	if (new_tile_off_x + ROOM_SZ_X > map_width)
+		new_tile_off_x = map_width - ROOM_SZ_X;
+	else if (new_tile_off_x < 0)
+		new_tile_off_x = 0;
+		
+
+	if (new_tile_off_y + ROOM_SZ_Y > map_height)
+		new_tile_off_y = map_height - ROOM_SZ_Y;
+	else if (new_tile_off_y < 0)
+		new_tile_off_y = 0;
+
+	if (force || new_tile_off_x != tile_off_x || new_tile_off_y != tile_off_y) {
+
+		tile_off_x = new_tile_off_x;
+		tile_off_y = new_tile_off_y;
+
+		map_ptr_offset = (uint8_t *)((uint32_t)map_ptr + (uint16_t)tile_off_x + (map_width*(uint16_t)tile_off_y));
+		room_exit = 1;
 	}
 
 
-	if (y >= map_height) {
-		if (map_cur && map_cur->south)
-			set_map(map_cur->south);
-		y = 0;
-	} else if (y < 0) {
-		if (map_cur && map_cur->north)
-			set_map(map_cur->north);
-		y = map_height - ROOM_SZ_Y;
-	}
-
-	tile_off_x = x;
-	tile_off_y = y;
-
-	map_ptr_offset = (uint8_t *)((uint32_t)map_ptr + (uint16_t)tile_off_x + (map_width*(uint16_t)tile_off_y));
+	
 }
+
+
 

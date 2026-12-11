@@ -41,6 +41,7 @@ SOFTWARE.
 
 #include "mapdef.h"
 #include "all_maps.h"
+#include "text.h"
 
 DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
 DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
@@ -125,6 +126,8 @@ uint8_t joystick_facing;
 uint8_t char_mask_tmp;
 
 uint8_t tmp_ix, tmp_iy;
+
+char text_buf[256];
 
 const uint8_t keys[] = { 
 	0xE8, // ?
@@ -386,39 +389,14 @@ void char_move(void) {
 			return;
 
 		if (moved) {
-		charspr_ix++;
-		charspr_ix&=0xF;
+			charspr_ix++;
+			charspr_ix&=0xF;
 		} else
 			charspr_ix=0;
 
-		if (char_x > ROOM_SZ_X*TILE_X_SZ)
-		{
-			char_x -= ROOM_SZ_X * TILE_X_SZ;
-			set_offset(tile_off_x + ROOM_SZ_X, tile_off_y);
-			room_exit = 1;
-			return;
-		}
-		else if (char_x < -TILE_X_SZ)
-		{
-			char_x += ROOM_SZ_X * TILE_X_SZ;
-			set_offset(tile_off_x - ROOM_SZ_X, tile_off_y);
-			room_exit = 1;
-			return;
-		}
-		else if (char_y > ROOM_SZ_Y*TILE_Y_SZ)
-		{
-			char_y -= ROOM_SZ_Y * TILE_Y_SZ;
-			set_offset(tile_off_x, tile_off_y + ROOM_SZ_Y);
-			room_exit = 1;
-			return;
-		}
-		else if (char_y < -TILE_Y_SZ)
-		{
-			char_y += ROOM_SZ_Y * TILE_Y_SZ;
-			set_offset(tile_off_x, tile_off_y - ROOM_SZ_Y);
-			room_exit = 1;
-			return;
-		}
+		// recenter the room
+		set_offset(FALSE, char_x, char_y);
+
 	} else {
 		charspr_ix=0;
 	}
@@ -451,6 +429,10 @@ void scr_flip() {
 
 BOOL room_exit_next = FALSE;
 
+//debug
+extern int16_t ck1, ck2;
+
+
 int main(void) {
 
 
@@ -463,13 +445,20 @@ int main(void) {
 	room_exit_next = 0;
 
 	set_map(&home_def);
-	set_offset(0,0);
+	set_offset(TRUE, char_x, char_y);
 
 	dblbuf_enable = dblbuf_detect();
 	dblbuf_flag = 0;
 	scr_flip();
 
 	spr_init();
+
+	if (!dblbuf_enable) {
+		dma_clear(DMA_SCR_SHADOW, 0xF0, 0x5000-1);
+	} else {
+		dma_clear((void *)0xFB3000, 0xFF, 0x5000-1);
+		dma_clear((void *)0xFA3000, 0xFF, 0x5000-1);
+	}
 
 	// draw background
 	draw_map(map_ptr_offset);
@@ -503,16 +492,27 @@ int main(void) {
 
 		spr_save_start(dblbuf_flag);
 
+		ck1 = ck2 = 0;
 
 		char_move();
 
+		int16_t s_char_x = char_x - TILE_X_SZ * tile_off_x;
+		int16_t s_char_y = char_y - TILE_Y_SZ * tile_off_y;
+
 		charac_spr_plot_start();
-		charac_spr_plot(char_x, char_y, 16); // shadow
-		charac_spr_plot(char_x, char_y, charspr_offs + (charspr_ix >> 2));
+		charac_spr_plot(s_char_x, s_char_y, 16); // shadow
+		charac_spr_plot(s_char_x, s_char_y, charspr_offs + (charspr_ix >> 2));
 
 		draw_front(0x01);
 
 		spr_save_end(dblbuf_flag);
+
+		setcursor(0x7B00);
+		sprintf(text_buf, "(%d %d) (%d %d)", tile_off_x, tile_off_y, char_x, char_y);
+		plot_cstr(text_buf);
+		setcursor(0x7D80);
+		sprintf(text_buf, "(%d %d) %d %d %d", map_width, map_height, room_exit, ck1, ck2);
+		plot_cstr(text_buf);
 
 		framectr++;
 	}

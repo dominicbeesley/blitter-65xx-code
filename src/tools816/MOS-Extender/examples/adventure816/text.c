@@ -85,3 +85,9 @@ void plot_hex16(uint16_t i) {
 	plot_hex8(i >> 8);
 	plot_hex8(i);
 }
+
+void plot_cstr(char *p) {
+	while (p && *p) {
+		plot_char(*p++);
+	}
+}

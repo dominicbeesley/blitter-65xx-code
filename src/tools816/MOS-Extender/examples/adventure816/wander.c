@@ -302,7 +302,7 @@ int main(void) {
     dma_copy_block(1, DMA_TILE_MAP, tilemap, TILE_MAP_SZ);
 
     set_map(&home_def);
-    set_offset(0,0);
+    set_offset(TRUE, 0,0);
 
     dblbuf_enable = dblbuf_detect();
     dblbuf_flag = 0;

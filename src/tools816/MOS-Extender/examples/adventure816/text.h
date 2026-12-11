@@ -33,5 +33,6 @@ extern void plot_char(char c);
 extern void plot_hexN(uint8_t i);
 extern void plot_hex8(uint8_t i);
 extern void plot_hex16(uint16_t i);
+extern void plot_cstr(char *p);
 
 #endif

@@ -5,7 +5,7 @@
 
 #define LPTR void*
 
-#define BOOL uint8_t
+#define BOOL uint16_t
 #define TRUE 1
 #define FALSE 0
 

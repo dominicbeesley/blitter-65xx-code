@@ -38,7 +38,7 @@ extern uint16_t colcheck_at(int16_t new_x, int16_t new_y);
 extern uint8_t colcheck_hilite;	// debug: highlight the next colcheck_at's hit
 
 extern void draw_map(uint8_t *map);
-extern void set_offset(int16_t x, int16_t y);
+extern void set_offset(BOOL force, int16_t x, int16_t y);
 extern void set_map(mapdef_t *map);
 
 
