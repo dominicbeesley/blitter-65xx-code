@@ -155,7 +155,7 @@ void char_init() {
 #define NUDGE_X SPEED_X			// most pixels nudged sideways per frame
 #define NUDGE_Y SPEED_Y
 #define SPEED_X 3
-#define SPEED_Y 4
+#define SPEED_Y 5
 
 uint8_t mag(int8_t x) {
 	if (x > 0)
@@ -467,6 +467,9 @@ int main(void) {
 
 	xos_wrch(22);
 	xos_wrch(2);
+
+	// lose the left most 16 pixels for scroll wrap
+	WR8_NULA_CTL_AUX(0x39);
 
 	room_exit = 0;
 	room_exit_next = 0;

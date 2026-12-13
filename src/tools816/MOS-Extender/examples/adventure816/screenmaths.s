@@ -67,7 +67,14 @@ _XY_to_dma_scr_adr16:
         adc     <r1
         clc
         adc     #$3000
-        ply
+        clc
+        adc     #64
+
+        cmp     #$8000
+        bcc     .s1
+        sec
+        sbc     #$5000
+.s1     ply
         rtl
 
 .endproc

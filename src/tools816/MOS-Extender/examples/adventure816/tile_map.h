@@ -51,8 +51,8 @@ extern uint8_t *map_ptr;
 extern uint8_t *map_ptr_offset;
 extern uint8_t map_width;
 extern uint8_t map_height;
-extern uint16_t map_width_px;
-extern uint16_t map_height_px;
+extern int16_t map_width_px;
+extern int16_t map_height_px;
 
 extern uint8_t room_exit;
 
