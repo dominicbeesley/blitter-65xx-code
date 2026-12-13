@@ -54,6 +54,6 @@ extern uint8_t map_height;
 extern int16_t map_width_px;
 extern int16_t map_height_px;
 
-extern uint8_t room_exit;
+extern BOOL room_exit;
 
 #endif

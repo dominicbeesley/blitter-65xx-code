@@ -38,11 +38,11 @@ void draw_map(uint8_t *p)
 				uint16_t u = (uint16_t)(t - 1) << 6; 
 				WR16_CS_BLIT_ADDR_B(u+u+u); 
 				WR16_CS_BLIT_ADDR_C(scr);
-				WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP);
+				WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_WRAP);
 			}
-			scr += 64;
+			SCRINC(scr, 64);
 		}
-		scr += SCREEN_D_STRIDE * 2;
+		SCRINC(scr, SCREEN_D_STRIDE * 2);
 		p += map_width - ROOM_SZ_X;
 	}
 }

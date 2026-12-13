@@ -161,12 +161,13 @@ void draw_front_nosave(uint8_t flags) {
 				front_spr_addr(tileno-1);
 				spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
 			}
-			scr_addr16 += TILE_SCR_ADDR_STRIDE_X;
+
+			SCRINC(scr_addr16, TILE_SCR_ADDR_STRIDE_X);
 		} while (--i);
 
 		tile_ptr += (map_width-ROOM_SZ_X);
 		coll_ptr += (map_width-ROOM_SZ_X);
-		scr_addr16 += TILE_SCR_ADDR_STRIDE_Y;
+		SCRINC(scr_addr16, TILE_SCR_ADDR_STRIDE_Y);
 
 	} while (--j);	
 }
@@ -203,12 +204,12 @@ void draw_front(uint8_t flags) {
 				front_spr_addr(tileno-1);
 				spr_save_and_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D + BLITCON_EXEC_E, scr_addr16);
 			}
-			scr_addr16 += TILE_SCR_ADDR_STRIDE_X;
+			SCRINC(scr_addr16, TILE_SCR_ADDR_STRIDE_X);
 		} while (--i);
 
 		tile_ptr += (map_width-ROOM_SZ_X);
 		coll_ptr += (map_width-ROOM_SZ_X);		
-		scr_addr16 += TILE_SCR_ADDR_STRIDE_Y;
+		SCRINC(scr_addr16, TILE_SCR_ADDR_STRIDE_Y);
 
 	} while (--j);
 }

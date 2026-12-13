@@ -101,5 +101,18 @@ extern char tilemap[];
 #define COLOBJ_FLAG_NOCOL 0x80
 #define COLOBJ_FLAG_BORDER_NORTH 0x01
 
+
+#define SCR_BASE        0x3000          
+#define SCR_END         0x8000
+#define SCR_SIZE        (SCR_END - SCR_BASE)
+
+// Advance a screen address by i, wrapping at SCR_END back to SCR_BASE.
+// a must be a uint16_t lvalue with SCR_BASE <= a < SCR_END, and
+// 0 <= i < SCR_SIZE (one subtraction is then enough).
+#define SCRINC(a, i) do {                       \
+                (a) += (i);                     \
+                if ((a) >= SCR_END)             \
+                        (a) -= SCR_SIZE;        \
+        } while (0)
 #endif
 
