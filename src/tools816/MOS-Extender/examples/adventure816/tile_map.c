@@ -56,17 +56,18 @@ uint8_t *map_ptr = (uint8_t *)tilemap;
 uint8_t *map_ptr_offset;
 uint8_t map_width;
 uint8_t map_height;
+uint16_t map_width_px;
+uint16_t map_height_px;
 uint16_t map_layer_size;
 int16_t tile_off_x;
 int16_t tile_off_y;
 uint8_t tilemap[TILE_MAP_SZ];
+int16_t scroll_off_x;
 
 BOOL room_exit = FALSE;
 
 int16_t char_y, char_x;
 
-//debug
-int16_t ck1, ck2;
 
 
 void set_map(mapdef_t *map);
@@ -247,10 +248,8 @@ uint8_t colcheck(
 	int8_t offsx, 
 	int8_t offsy) {
 
-	ck1++;
 	coll = get_tile_at(LAYER_COLL,x,y) & 0x7F;	
 	if (coll) {
-		ck2++;
 
 
 //		uint16_t ch_addr = ((uint16_t)DMA_CHARAC_SPR) + ((uint16_t)charspr_ix*(uint16_t)CHARAC_SPR_SZ) + CHARAC_SPR_MO; // address of character mask
@@ -423,7 +422,9 @@ void set_map(mapdef_t *map) {
 
 	map_cur = map;
 	map_width = map->width;
+	map_width_px = map_width * TILE_X_SZ;
 	map_height = map->height;
+	map_height_px = map_height * TILE_Y_SZ;
 	map_layer_size = map_width * map_height;
 
 	//get map from DMA to tiles buffer
@@ -435,13 +436,21 @@ void set_map(mapdef_t *map) {
 void set_offset(BOOL force, int16_t x, int16_t y) {
 
 
-	int16_t new_tile_off_x = (char_x - (ROOM_SZ_X/2)) / TILE_X_SZ;
-	int16_t new_tile_off_y = (char_y - (ROOM_SZ_Y/2)) / TILE_Y_SZ;
+	int16_t new_tile_off_x = (char_x / TILE_X_SZ) - (ROOM_SZ_X/2);
+	int16_t new_tile_off_y = (char_y / TILE_Y_SZ) - (ROOM_SZ_Y/2);
 
 	if (new_tile_off_x + ROOM_SZ_X > map_width)
+	{
 		new_tile_off_x = map_width - ROOM_SZ_X;
+		scroll_off_x = 0;
+	}
 	else if (new_tile_off_x < 0)
+	{
 		new_tile_off_x = 0;
+		scroll_off_x = 0;
+	} else {
+		scroll_off_x = char_x % TILE_X_SZ;
+	}
 		
 
 	if (new_tile_off_y + ROOM_SZ_Y > map_height)

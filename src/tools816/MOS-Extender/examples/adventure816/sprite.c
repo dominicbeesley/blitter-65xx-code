@@ -41,6 +41,8 @@ DECL_RD16(RD16_CS_BLIT_ADDR_E, CS_BLIT_ADDR_E)
 DECL_WR16(WR16_CS_BLIT_ADDR_A, CS_BLIT_ADDR_A)
 DECL_WR16(WR16_CS_BLIT_ADDR_B, CS_BLIT_ADDR_B)
 DECL_WR16(WR16_CS_BLIT_ADDR_C, CS_BLIT_ADDR_C)
+DECL_WR16(WR16_CS_BLIT_ADDR_CD_MIN, CS_BLIT_ADDR_D_MIN);
+DECL_WR16(WR16_CS_BLIT_ADDR_CD_MAX, CS_BLIT_ADDR_D_MAX);
 DECL_WR16(WR16_CS_BLIT_STRIDE_A, CS_BLIT_STRIDE_A)
 DECL_WR16(WR16_CS_BLIT_STRIDE_B, CS_BLIT_STRIDE_B)
 DECL_WR16(WR16_CS_BLIT_STRIDE_C, CS_BLIT_STRIDE_C)
@@ -93,7 +95,7 @@ void spr_save_and_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_
 	WR8_CS_BLIT_BLITCON(execmask);	//	exec A,B,C,D,E
 
 	WR8_CS_BLIT_FUNCGEN(0xCA);	//	A&B | nA&C
-	WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_CELL);	//	act, cell, 4bpp
+	WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_CELL + BLITCON_ACT_WRAP);	//	act, cell, 4bpp
 }
 
 //	scr_dma_addr16	- the address to plot to in screen ram (low 15 bits only)
@@ -111,7 +113,7 @@ void spr_plot(uint8_t w, uint8_t h, uint8_t execmask, uint16_t scr_dma_addr16)
 
 	WR8_CS_BLIT_FUNCGEN(0xCA);		//	A&B | nA&C
 	WR8_CS_BLIT_BLITCON(execmask);	//	exec A,B,C,D,E
-	WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_CELL);	//	act, cell, 4bpp
+	WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_CELL + BLITCON_ACT_WRAP);	//	act, cell, 4bpp
 }
 
 
@@ -247,13 +249,16 @@ void spr_restore(int dblbuf) {
 		WR8_CS_BLIT_HEIGHT(ptr_spr_save_cur->h);
 		WR16_CS_BLIT_STRIDE_B(ptr_spr_save_cur->w+1);
 		WR16_CS_BLIT_ADDR_C(ptr_spr_save_cur->scr_addr_16);
-		WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP);
+		WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_WRAP);
 	}
 
 	ptr_spr_save[dblbuf] = 0;
 }
 
 void spr_init() {
+	// all blitting to be done in wrap mode for HW scroll
+	WR16_CS_BLIT_ADDR_CD_MIN(0x3000);
+	WR16_CS_BLIT_ADDR_CD_MAX(0x8000);
 }
 
 void spr_save_start(int dblbuf) {

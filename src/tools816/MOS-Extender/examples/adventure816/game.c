@@ -54,6 +54,10 @@ DECL_WR8(WR8_FA_TEST, 0xFA7FFF)
 DECL_WR8(WR8_FB_TEST, 0xFB7FFF)
 DECL_WR8(WR8_FF_TEST, 0xFF7FFF)
 
+DECL_WR8(WR8_CRTC_IX, sheila_CRTC_IX)
+DECL_WR8(WR8_CRTC_DAT, sheila_CRTC_DAT)
+DECL_WR8(WR8_NULA_CTL_AUX, SHEILA_NULA_CTLAUX)
+
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
         size_t i = 0;
@@ -150,8 +154,8 @@ void char_init() {
 #define OVERLAP_Y (CHARAC_SZ_Y / 2)
 #define NUDGE_X SPEED_X			// most pixels nudged sideways per frame
 #define NUDGE_Y SPEED_Y
-#define SPEED_X 2
-#define SPEED_Y 3
+#define SPEED_X 3
+#define SPEED_Y 4
 
 uint8_t mag(int8_t x) {
 	if (x > 0)
@@ -397,6 +401,27 @@ void char_move(void) {
 		// recenter the room
 		set_offset(FALSE, char_x, char_y);
 
+		if (char_x >= map_width_px) {
+			if (map_cur && map_cur->east)
+				set_map(map_cur->east);
+			char_x = 2;
+		} else if (char_x < 0) {
+			if (map_cur && map_cur->west)
+				set_map(map_cur->west);
+			char_x = map_width_px - 2;
+		}
+
+
+		if (char_y >= map_height_px) {
+			if (map_cur && map_cur->south)
+				set_map(map_cur->south);
+			char_y = 2;
+		} else if (char_y < 0) {
+			if (map_cur && map_cur->north)
+				set_map(map_cur->north);
+			char_y = map_height_px - 2;
+		}
+
 	} else {
 		charspr_ix=0;
 	}
@@ -432,8 +457,10 @@ BOOL room_exit_next = FALSE;
 //debug
 extern int16_t ck1, ck2;
 
+uint8_t prev_cfs_to;
 
 int main(void) {
+
 
 
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -452,6 +479,7 @@ int main(void) {
 	scr_flip();
 
 	spr_init();
+
 
 	if (!dblbuf_enable) {
 		dma_clear(DMA_SCR_SHADOW, 0xF0, 0x5000-1);
@@ -475,10 +503,20 @@ int main(void) {
 
 	while (1) {
 		wait_vsync();
+
+		WR8_CRTC_IX(12);
+		WR8_CRTC_DAT(6);
+		WR8_CRTC_IX(13);
+		WR8_CRTC_DAT(scroll_off_x >> 1);
+
+		WR8_NULA_CTL_AUX((scroll_off_x & 1)?0x20:0x24);
+
 		scr_flip();
 
-
 		spr_restore(dblbuf_flag);
+
+		char_move();
+
 
 		if (room_exit || room_exit_next)
 		{
@@ -492,9 +530,6 @@ int main(void) {
 
 		spr_save_start(dblbuf_flag);
 
-		ck1 = ck2 = 0;
-
-		char_move();
 
 		int16_t s_char_x = char_x - TILE_X_SZ * tile_off_x;
 		int16_t s_char_y = char_y - TILE_Y_SZ * tile_off_y;
@@ -507,13 +542,14 @@ int main(void) {
 
 		spr_save_end(dblbuf_flag);
 
-		setcursor(0x7B00);
-		sprintf(text_buf, "(%d %d) (%d %d)", tile_off_x, tile_off_y, char_x, char_y);
+		uint16_t c = 0x7B00 + ((scroll_off_x & 0x0E) << 2);
+		setcursor(c);
+		sprintf(text_buf, "(%d %d) (%d %d) (%d %d). ", tile_off_x, tile_off_y, char_x, char_y, scroll_off_x, 0);
 		plot_cstr(text_buf);
-		setcursor(0x7D80);
-		sprintf(text_buf, "(%d %d) %d %d %d", map_width, map_height, room_exit, ck1, ck2);
+		setcursor(c + 640);
+		sprintf(text_buf, "(%d %d) %d %d %d. ", map_width, map_height, room_exit, (int)(prev_cfs_to - *((volatile uint8_t *)0x0000240)), scroll_off_x);
 		plot_cstr(text_buf);
-
+        	prev_cfs_to = *((volatile uint8_t *)0x0000240);
 		framectr++;
 	}
 }

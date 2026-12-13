@@ -43,12 +43,16 @@ extern void set_map(mapdef_t *map);
 
 
 extern int16_t tile_off_x;
+extern int16_t scroll_off_x;
 extern int16_t tile_off_y;
 
+extern mapdef_t *map_cur;
 extern uint8_t *map_ptr;
 extern uint8_t *map_ptr_offset;
 extern uint8_t map_width;
 extern uint8_t map_height;
+extern uint16_t map_width_px;
+extern uint16_t map_height_px;
 
 extern uint8_t room_exit;
 
