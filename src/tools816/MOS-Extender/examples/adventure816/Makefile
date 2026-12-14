@@ -21,7 +21,7 @@ GEN_INC=$(BUILD)/includes
 INCS=../../includes $(GEN_INC) $(TILES_DIR) . ../../../../includes
 
 CC=${COMPILER_ROOT}/vc
-CFLAGS=-O3 -inline-size=0 +./dom-10000 -c99 $(foreach d,${INCS},-I$(d))
+CFLAGS=-O3 +./dom-10000 -c99 $(foreach d,${INCS},-I$(d))
 LD=${COMPILER_ROOT}/vlink
 LDFLAGS=-m -b rawbin1 -nowarn=22 -Cvbcc -T./vlink.cmd -L${VBCC}/targets/65816-dom/lib
 AS=${COMPILER_ROOT}/vasm6502_oldstyle

@@ -64,7 +64,7 @@ int16_t tile_off_y;
 uint8_t tilemap[TILE_MAP_SZ];
 int16_t scroll_off_x;
 
-BOOL room_exit = FALSE;
+BOOL teleported = FALSE;
 
 int16_t char_y, char_x;
 
@@ -351,7 +351,7 @@ uint8_t colcheck(
 					char_y = TILE_Y_SZ * cur_obj->data.teleport.dest_y;
 
 					set_offset(TRUE, char_x, char_y);
-					room_exit = 1;
+					teleported = 1;
 					return 0;
 				}
 			}
@@ -464,8 +464,7 @@ void set_offset(BOOL force, int16_t x, int16_t y) {
 		tile_off_x = new_tile_off_x;
 		tile_off_y = new_tile_off_y;
 
-		map_ptr_offset = (uint8_t *)((uint32_t)map_ptr + (uint16_t)tile_off_x + (map_width*(uint16_t)tile_off_y));
-		room_exit = 1;
+		map_ptr_offset = (uint8_t *)((uint32_t)map_ptr + (uint16_t)tile_off_x + (map_width*(uint16_t)tile_off_y));		
 	}
 
 

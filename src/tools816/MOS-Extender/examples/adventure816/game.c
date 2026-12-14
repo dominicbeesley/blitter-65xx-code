@@ -184,12 +184,12 @@ void face(uint8_t direction)
 
 
 // Try to move the character to (x, y). Returns 1 if the spot was free.
-// A teleport inside colcheck sets room_exit and char_x/char_y itself, so
-// leave those alone then; callers stop as soon as room_exit is set.
+// A teleport inside colcheck sets teleported and char_x/char_y itself, so
+// leave those alone then; callers stop as soon as teleported is set.
 static uint8_t try_move(int16_t x, int16_t y) {
 	if (colcheck_at(x, y))
 		return 0;
-	if (!room_exit) {
+	if (!teleported) {
 		char_x = x;
 		char_y = y;
 	}
@@ -200,7 +200,7 @@ static uint8_t try_move(int16_t x, int16_t y) {
 // pixel. Returns the number of pixels moved.
 static uint8_t step(int8_t sx, int8_t sy, uint8_t n) {
 	uint8_t moved = 0;
-	while (moved < n && !room_exit && try_move(char_x + sx, char_y + sy))
+	while (moved < n && !teleported && try_move(char_x + sx, char_y + sy))
 		moved++;
 	return moved;
 }
@@ -233,11 +233,11 @@ static uint8_t nudge(int8_t sx, int8_t sy, int8_t px, int8_t py,
 			if (!colcheck_at(char_x + sx + side * px * d,
 					 char_y + sy + side * py * d)
 			    && step(side * px, side * py, d < n ? d : n)) {
-				if (!room_exit)
+				if (!teleported)
 					step(sx, sy, fwd);
 			return 1;
 			}
-		if (room_exit)
+		if (teleported)
 			return 1;
 		}
 	}
@@ -255,24 +255,24 @@ static uint8_t blocked_move(int16_t dx, int16_t dy) {
 
 	if (dx && dy) {
 		// diagonal: slide along the wall on whichever axis is clear
-		if (try_move(char_x + dx, char_y) || room_exit)
+		if (try_move(char_x + dx, char_y) || teleported)
 			return 1;
-		if (try_move(char_x, char_y + dy) || room_exit)
+		if (try_move(char_x, char_y + dy) || teleported)
 			return 1;
 		// neither: close up to the corner a pixel at a time
 		moved = step(sign(dx), 0, mag(dx) - 1);
-		if (!room_exit)
+		if (!teleported)
 			moved += step(0, sign(dy), mag(dy) - 1);
 		return moved;
 	}
 
 	// one axis: try to slip round the obstacle first
 	if (dx) {
-		if (nudge(sign(dx), 0, 0, 1, OVERLAP_Y, NUDGE_Y, mag(dx)) || room_exit)
+		if (nudge(sign(dx), 0, 0, 1, OVERLAP_Y, NUDGE_Y, mag(dx)) || teleported)
 			return 1;
 		return step(sign(dx), 0, mag(dx) - 1);	// no gap: close up to it
 	}
-	if (nudge(0, sign(dy), 1, 0, OVERLAP_X, NUDGE_X, mag(dy)) || room_exit)
+	if (nudge(0, sign(dy), 1, 0, OVERLAP_X, NUDGE_X, mag(dy)) || teleported)
 		return 1;
 	return step(0, sign(dy), mag(dy) - 1);
 }
@@ -288,6 +288,8 @@ void char_move(void) {
 	int16_t dx = 0;
 	int16_t dy = 0;
 	uint8_t obX, obY;
+
+	teleported = 0;
 
 	/* scan keys */
 	char_keyspressed = 0;
@@ -387,9 +389,9 @@ void char_move(void) {
 
 		// the usual case: the whole step is clear, one check
 		moved = try_move(char_x + dx, char_y + dy);
-		if (!moved && !room_exit)
+		if (!moved && !teleported)
 			moved = blocked_move(dx, dy);
-		if (room_exit)
+		if (teleported)
 			return;
 
 		if (moved) {
@@ -433,6 +435,15 @@ uint8_t prev_cfs_to;
 uint8_t dblbuf_enable;
 uint8_t dblbuf_flag;
 
+typedef struct buf_state {
+	mapdef_t *map_cur;
+	int16_t tile_off_x;
+	int16_t tile_off_y;
+} buf_state_t;
+
+buf_state_t bufstate_arr[2];
+buf_state_t *bufstate = &bufstate_arr[0];
+
 void scr_flip() {
 	if (!dblbuf_enable) {
 		dblbuf_flag = 0;
@@ -444,15 +455,15 @@ void scr_flip() {
 		WR8_CS_BLIT_ADDR_C_BANK(0xFB);
 		WR8_CS_SEQCTL_IX(2);	
 		WR8_CS_SEQCTL_VAL(0);	
+		bufstate = &bufstate_arr[0];		
 	} else {
 		dblbuf_flag = 0;
 		WR8_CS_BLIT_ADDR_C_BANK(0xFA);
 		WR8_CS_SEQCTL_IX(2);	
 		WR8_CS_SEQCTL_VAL(1);			
+		bufstate = &bufstate_arr[1];		
 	}
 }
-
-BOOL room_exit_next = FALSE;
 
 //debug
 extern int16_t ck1, ck2;
@@ -471,8 +482,7 @@ int main(void) {
 	// lose the left most 16 pixels for scroll wrap
 	WR8_NULA_CTL_AUX(0x39);
 
-	room_exit = 0;
-	room_exit_next = 0;
+	teleported = 0;
 
 	set_map(&home_def);
 	set_offset(TRUE, char_x, char_y);
@@ -521,15 +531,17 @@ int main(void) {
 		char_move();
 
 
-		if (room_exit || room_exit_next)
+		if (bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y)
 		{
 			// re draw background
 			draw_map(map_ptr_offset);
 			draw_front_nosave(0x02);
 
-			room_exit_next = room_exit && dblbuf_enable;
-			room_exit = 0;
+			bufstate->map_cur = map_cur;
+			bufstate->tile_off_x = tile_off_x;
+			bufstate->tile_off_y = tile_off_y;
 		}
+
 
 		spr_save_start(dblbuf_flag);
 
@@ -550,7 +562,7 @@ int main(void) {
 		sprintf(text_buf, "(%d %d) (%d %d) (%d %d). ", tile_off_x, tile_off_y, char_x, char_y, scroll_off_x, 0);
 		plot_cstr(text_buf);
 		setcursor(c + 640);
-		sprintf(text_buf, "(%d %d) %d %d %d. ", map_width, map_height, room_exit, (int)(prev_cfs_to - *((volatile uint8_t *)0x0000240)), scroll_off_x);
+		sprintf(text_buf, "(%d %d) %d %d %d. ", map_width, map_height, teleported, (int)(prev_cfs_to - *((volatile uint8_t *)0x0000240)), scroll_off_x);
 		plot_cstr(text_buf);
         	prev_cfs_to = *((volatile uint8_t *)0x0000240);
 		framectr++;
