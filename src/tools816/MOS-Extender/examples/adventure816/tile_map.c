@@ -172,6 +172,43 @@ void draw_front_nosave(uint8_t flags) {
 	} while (--j);	
 }
 
+void draw_front_nosave_col(uint8_t flags, uint8_t col) {
+
+	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ * (uint16_t)col , 0);
+
+	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
+	WR8_CS_BLIT_MASK_FIRST(0xFF);
+	WR8_CS_BLIT_MASK_LAST(0xFF);
+
+	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);	
+	WR16_CS_BLIT_STRIDE_B(TILE_X_SZ >> 1);
+
+	tile_ptr = (uint8_t *)(map_ptr_offset + map_layer_size) + col;
+	coll_ptr = tile_ptr + map_layer_size;
+
+	j = ROOM_SZ_Y;
+	do {
+		tileno = *tile_ptr;
+		coll = *coll_ptr;
+		nocollide = coll & 0x80;
+		if (tileno 
+			&& 
+			(	nocollide && (flags & 0x01)
+			||	!nocollide && (flags & 0x02)
+			)) {
+			front_spr_addr(tileno-1);
+			spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
+		}
+
+		tile_ptr += (map_width);
+		coll_ptr += (map_width);
+		SCRINC(scr_addr16, SCREEN_D_STRIDE * 3);
+
+	} while (--j);	
+}
+
+
 void draw_front(uint8_t flags) {
 	// specialised sprite plot - no bounds checking, all x are even
 

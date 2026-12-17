@@ -66,7 +66,7 @@ _XY_to_dma_scr_adr16:
         clc
         adc     <r1
         clc
-        adc     #$3000
+        adc     _screen_base
         clc
         adc     #64
 
@@ -76,6 +76,11 @@ _XY_to_dma_scr_adr16:
         sbc     #$5000
 .s1     ply
         rtl
+
+
+        section "DONTMERGE_bss.near.screen_base.0","aurw"
+        global _screen_base
+_screen_base:   reserve 2
 
 .endproc
 

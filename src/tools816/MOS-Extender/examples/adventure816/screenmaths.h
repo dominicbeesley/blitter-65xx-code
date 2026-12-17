@@ -28,6 +28,8 @@ SOFTWARE.
 
 #include <stdint.h>
 
+extern uint16_t screen_base;
+
 extern uint16_t XY_to_dma_scr_adr16(int16_t x, int16_t y);
 
 #endif

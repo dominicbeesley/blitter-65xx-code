@@ -58,6 +58,8 @@ DECL_WR8(WR8_CRTC_IX, sheila_CRTC_IX)
 DECL_WR8(WR8_CRTC_DAT, sheila_CRTC_DAT)
 DECL_WR8(WR8_NULA_CTL_AUX, SHEILA_NULA_CTLAUX)
 
+DECL_RD8(REG8_SYSV_CFS_CTR, 0x000240)
+
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
         size_t i = 0;
@@ -122,7 +124,9 @@ void wait_vsync() {
 #define KEY_UP 0x04
 #define KEY_LT 0x08
 #define KEY_JOY 0x10
+#define KEY_SLOW 0x20
 
+BOOL	slow = FALSE;
 uint8_t char_keyspressed;
 uint8_t char_facing;
 uint8_t joy = 0;						//disabled
@@ -138,7 +142,8 @@ const uint8_t keys[] = {
 	0xC2, // X
 	0xC8, // *
 	0xE1, // Z 
-	0xC5  // J
+	0xC5, // J
+	0xD1  // S
 };
 
 void char_init() {
@@ -154,7 +159,7 @@ void char_init() {
 #define OVERLAP_Y (CHARAC_SZ_Y / 2)
 #define NUDGE_X SPEED_X			// most pixels nudged sideways per frame
 #define NUDGE_Y SPEED_Y
-#define SPEED_X 3
+#define SPEED_X 2
 #define SPEED_Y 5
 
 uint8_t mag(int8_t x) {
@@ -370,17 +375,18 @@ void char_move(void) {
 		}
 	}
 	
-
+	if (char_keyspressed & KEY_SLOW)
+		slow = !slow;
 
 	if (char_keyspressed & KEY_RT)
-		dx = SPEED_X;
+		dx = (slow)?1:SPEED_X;
 	else if (char_keyspressed & KEY_LT)
-		dx = -SPEED_X;
+		dx = (slow)?-1:-SPEED_X;
 
 	if (char_keyspressed & KEY_DN)
-		dy = SPEED_Y;
+		dy = (slow)?1:SPEED_Y;
 	else if (char_keyspressed & KEY_UP)
-		dy = -SPEED_Y;
+		dy = (slow)?-1:-SPEED_Y;
 
 	if (dx || dy) {
 		uint8_t moved;
@@ -439,10 +445,20 @@ typedef struct buf_state {
 	mapdef_t *map_cur;
 	int16_t tile_off_x;
 	int16_t tile_off_y;
+	uint16_t screen_base;
 } buf_state_t;
 
 buf_state_t bufstate_arr[2];
 buf_state_t *bufstate = &bufstate_arr[0];
+
+/* Frames since the last call (handles counter wrap via 8-bit maths). */
+uint8_t frames_elapsed(void)
+{
+    uint8_t now = REG8_SYSV_CFS_CTR();
+    uint8_t n   = prev_cfs_to - now;    /* down-counter: earlier minus now */
+    prev_cfs_to = now;
+    return n;
+}
 
 void scr_flip() {
 	if (!dblbuf_enable) {
@@ -469,12 +485,15 @@ void scr_flip() {
 extern int16_t ck1, ck2;
 
 uint8_t prev_cfs_to;
+uint16_t screen_base2;
 
 int main(void) {
 
 
 
 	setvbuf(stdout, NULL, _IONBF, 0);
+
+	xos_byte(0x90, 0, 0); //interlace off
 
 	xos_wrch(22);
 	xos_wrch(2);
@@ -483,6 +502,7 @@ int main(void) {
 	WR8_NULA_CTL_AUX(0x39);
 
 	teleported = 0;
+	screen_base = SCR_BASE;
 
 	set_map(&home_def);
 	set_offset(TRUE, char_x, char_y);
@@ -502,10 +522,21 @@ int main(void) {
 	}
 
 	// draw background
+	scr_flip();
+	screen_base = SCR_BASE;
+	bufstate->screen_base = screen_base;
+	bufstate->map_cur = map_cur;
+	bufstate->tile_off_x = tile_off_x;
+	bufstate->tile_off_y = tile_off_y;
 	draw_map(map_ptr_offset);
 	draw_front_nosave(0x02);
 	// draw background on 2nd buffer
 	scr_flip();
+	screen_base = SCR_BASE;
+	bufstate->screen_base = screen_base;
+	bufstate->map_cur = map_cur;
+	bufstate->tile_off_x = tile_off_x;
+	bufstate->tile_off_y = tile_off_y;
 	draw_map(map_ptr_offset);
 	draw_front_nosave(0x02);
 
@@ -514,13 +545,15 @@ int main(void) {
 	// clear restore
 	spr_restore_init();
 
+	
+
 	while (1) {
 		wait_vsync();
 
 		WR8_CRTC_IX(12);
-		WR8_CRTC_DAT(6);
+		WR8_CRTC_DAT(screen_base2 >> 11);
 		WR8_CRTC_IX(13);
-		WR8_CRTC_DAT(scroll_off_x >> 1);
+		WR8_CRTC_DAT((screen_base2 >> 3));
 
 		WR8_NULA_CTL_AUX((scroll_off_x & 1)?0x20:0x24);
 
@@ -530,21 +563,31 @@ int main(void) {
 
 		char_move();
 
-
-		if (bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y)
-		{
+		screen_base = bufstate->screen_base;
+		if (bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x + 1 && bufstate->tile_off_y == tile_off_y) {
+			// it's just a jump to the left
+			SCRINC(screen_base, 64);
+			draw_map_col(map_ptr_offset, ROOM_SZ_X-1);
+			draw_front_nosave_col(0x02, ROOM_SZ_X-1);
+		} else if (bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x - 1 && bufstate->tile_off_y == tile_off_y) {
+			// a step to the right
+			SCRDEC(screen_base, 64);
+			draw_map_col(map_ptr_offset, 0);
+			draw_front_nosave_col(0x02, 0);
+		} else if (bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y) {
+			screen_base = SCR_BASE;
 			// re draw background
 			draw_map(map_ptr_offset);
 			draw_front_nosave(0x02);
-
-			bufstate->map_cur = map_cur;
-			bufstate->tile_off_x = tile_off_x;
-			bufstate->tile_off_y = tile_off_y;
 		}
 
 
-		spr_save_start(dblbuf_flag);
+		bufstate->screen_base = screen_base;
+		bufstate->map_cur = map_cur;
+		bufstate->tile_off_x = tile_off_x;
+		bufstate->tile_off_y = tile_off_y;
 
+		spr_save_start(dblbuf_flag);
 
 		int16_t s_char_x = char_x - TILE_X_SZ * tile_off_x;
 		int16_t s_char_y = char_y - TILE_Y_SZ * tile_off_y;
@@ -557,14 +600,19 @@ int main(void) {
 
 		spr_save_end(dblbuf_flag);
 
-		uint16_t c = 0x7B00 + ((scroll_off_x & 0x0E) << 2);
+		screen_base2 = screen_base;
+		SCRINC(screen_base2, ((scroll_off_x & 0x0E) << 2));
+		uint16_t c = screen_base;
+		SCRINC(c, 0x4B00 + 64 + ((scroll_off_x & 0x0E) << 2));
 		setcursor(c);
-		sprintf(text_buf, "(%d %d) (%d %d) (%d %d). ", tile_off_x, tile_off_y, char_x, char_y, scroll_off_x, 0);
-		plot_cstr(text_buf);
-		setcursor(c + 640);
-		sprintf(text_buf, "(%d %d) %d %d %d. ", map_width, map_height, teleported, (int)(prev_cfs_to - *((volatile uint8_t *)0x0000240)), scroll_off_x);
-		plot_cstr(text_buf);
-        	prev_cfs_to = *((volatile uint8_t *)0x0000240);
+
+		plot_hex8(frames_elapsed());
+
+//		sprintf(text_buf, "(%d %d) (%d %d) (%d %d). ", tile_off_x, tile_off_y, char_x, char_y, scroll_off_x, 0);
+//		plot_cstr(text_buf);
+//		setcursor(c + 640);
+//		sprintf(text_buf, "%04x %04x %d", screen_base2, screen_base, (int)(prev_cfs_to - *((volatile uint8_t *)0x0000240)));
+//		plot_cstr(text_buf);
 		framectr++;
 	}
 }

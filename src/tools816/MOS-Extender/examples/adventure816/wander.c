@@ -303,6 +303,8 @@ int main(void) {
 
     set_map(&home_def);
     set_offset(TRUE, 0,0);
+    screen_base = SCR_BASE;
+
 
     dblbuf_enable = dblbuf_detect();
     dblbuf_flag = 0;

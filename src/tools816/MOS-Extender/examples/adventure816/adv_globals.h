@@ -114,5 +114,14 @@ extern char tilemap[];
                 if ((a) >= SCR_END)             \
                         (a) -= SCR_SIZE;        \
         } while (0)
-#endif
 
+// Move a screen address back by i, wrapping below SCR_BASE round to SCR_END.
+// a must be a uint16_t lvalue with SCR_BASE <= a < SCR_END, and
+// 0 <= i <= SCR_SIZE.
+#define SCRDEC(a, i) do {                       \
+                if ((a) < SCR_BASE + (i))       \
+                        (a) += SCR_SIZE;        \
+                (a) -= (i);                     \
+        } while (0)
+
+#endif
