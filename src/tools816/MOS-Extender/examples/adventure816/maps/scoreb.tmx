@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="10" height="1" tilewidth="16" tileheight="24" infinite="0" nextlayerid="1" nextobjectid="1">
+ <tileset firstgid="1" source="home.tsx"/>
+ <tileset firstgid="1441" source="collisions.tsx"/>
+ <tileset firstgid="1601" source="home.tsx"/>
+ <layer id="1" name="Tile Layer 1" width="10" height="1">
+  <data encoding="csv">
+1413,1414,1415,1416,1417,1418,1419,1420,1421,1422
+</data>
+ </layer>
+ <layer id="2" name="meh" width="10" height="1">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="3" name="meh" width="10" height="1">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+</map>

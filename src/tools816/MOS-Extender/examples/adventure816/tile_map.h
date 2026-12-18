@@ -43,6 +43,7 @@ extern void draw_map_col(uint8_t *map, uint8_t col);
 extern void draw_map_right(uint8_t *map);
 extern void set_offset(BOOL force, int16_t x, int16_t y);
 extern void set_map(mapdef_t *map);
+extern void draw_scoreback(uint8_t *map, uint16_t scr);
 
 
 extern int16_t tile_off_x;

@@ -514,14 +514,20 @@ int main(void) {
 	teleported = 0;
 	screen_base = SCR_BASE;
 
-	set_map(&home_def);
-	set_offset(TRUE, char_x, char_y);
-
 	dblbuf_enable = dblbuf_detect();
 	dblbuf_flag = 0;
 	scr_flip();
 
 	spr_init();
+
+	set_map(&scoreb_def);
+	//score board background
+	// all score blitting to be done in wrap mode for HW scroll
+	WR16_CS_BLIT_ADDR_CD_MIN(0x2880);
+	WR16_CS_BLIT_ADDR_CD_MAX(0x3000);
+	if (dblbuf_enable)
+		WR8_CS_BLIT_ADDR_C_BANK(0xFA);
+	draw_scoreback(map_ptr, SCORE_BASE);
 
 
 	if (!dblbuf_enable) {
@@ -530,6 +536,10 @@ int main(void) {
 		dma_clear((void *)0xFB3000, 0xFF, 0x5000-1);
 		dma_clear((void *)0xFA3000, 0xFF, 0x5000-1);
 	}
+
+	set_map(&home_def);
+	set_offset(TRUE, char_x, char_y);
+
 
 	// draw background
 	scr_flip();
@@ -620,7 +630,7 @@ int main(void) {
 
 		if (dblbuf_enable)
 			WR8_CS_BLIT_ADDR_C_BANK(0xFA);
-		setcursor(SCORE_BASE+64);
+		setcursor(SCORE_BASE+64+4);
 
 		plot_hex8(frames_elapsed());
 

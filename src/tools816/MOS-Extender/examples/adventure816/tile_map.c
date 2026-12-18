@@ -475,35 +475,33 @@ void set_map(mapdef_t *map) {
 void set_offset(BOOL force, int16_t x, int16_t y) {
 
 
-	int16_t new_tile_off_x = (char_x / TILE_X_SZ) - (ROOM_SZ_X/2);
-	int16_t new_tile_off_y = (char_y / TILE_Y_SZ) - (ROOM_SZ_Y/2);
+	int16_t new_tile_off_x = (x / TILE_X_SZ) - (ROOM_SZ_X/2);
+	int16_t new_tile_off_y = (y / TILE_Y_SZ) - (ROOM_SZ_Y/2);
 
+	scroll_off_x = x % TILE_X_SZ;
 	if (new_tile_off_x + (ROOM_SZ_X - 1) >= map_width)
 	{
 		new_tile_off_x = map_width - (ROOM_SZ_X - 1);
 		scroll_off_x = 0;
-	}
-	else if (new_tile_off_x < 0)
+	}	
+	if (new_tile_off_x < 0)
 	{
 		new_tile_off_x = 0;
 		scroll_off_x = 0;
-	} else {
-		scroll_off_x = char_x % TILE_X_SZ;
-	}
-		
+	} 	
 
+	scroll_off_y = y % TILE_Y_SZ;
 	if (new_tile_off_y + (ROOM_SZ_Y - 1) >= map_height)
 	{
 		new_tile_off_y = map_height - (ROOM_SZ_Y - 1);
 		scroll_off_y = 0;
 	}
-	else if (new_tile_off_y < 0){
+	
+	if (new_tile_off_y < 0){
 		new_tile_off_y = 0;
 		scroll_off_y = 0;
-	} else {
-		scroll_off_y = char_y % TILE_Y_SZ;
-	}
-
+	} 
+	
 	if (force || new_tile_off_x != tile_off_x || new_tile_off_y != tile_off_y) {
 
 		tile_off_x = new_tile_off_x;

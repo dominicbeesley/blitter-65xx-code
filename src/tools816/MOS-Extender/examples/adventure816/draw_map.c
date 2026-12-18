@@ -75,3 +75,29 @@ void draw_map_col(uint8_t *p, uint8_t col)
 		p += map_width;
 	}
 }
+
+
+void draw_scoreback(uint8_t *p, uint16_t scr)
+{
+	uint8_t cols;
+
+	WR16_CS_BLIT_STRIDE_B(TILE_B_STRIDE);
+	WR16_CS_BLIT_STRIDE_C(SCREEN_D_STRIDE);
+	WR8_CS_BLIT_HEIGHT(TILE_Y_SZ-1);
+	WR8_CS_BLIT_WIDTH(TILE_B_STRIDE-1);
+	WR8_CS_BLIT_FUNCGEN(0xCC);
+	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
+	
+	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_BACK_SPR) >> 16);
+	
+	for (cols = ROOM_SZ_X; cols; cols--) {
+		uint8_t t = *p++;
+		if (t) {
+			uint16_t u = (uint16_t)(t - 1) << 6; 
+			WR16_CS_BLIT_ADDR_B(u+u+u); 
+			WR16_CS_BLIT_ADDR_C(scr);
+			WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT + BLITCON_ACT_CELL + BLITCON_ACT_MODE_4BBP + BLITCON_ACT_WRAP);
+		}
+		scr+=64;
+	}
+}
