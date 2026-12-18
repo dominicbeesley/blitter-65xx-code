@@ -33,6 +33,27 @@ LINE_RESCUE       = 320                ; never reached in a normal 312-line fram
 
 NULA_BLANK_MAIN   = 9                  ; NuLA left blank (reg 3) for the main area
 
+; Horizontal centring. NuLA blanks the main area's first 9 chars (the blank
+; edge does not move with the fine scroll), so its window is chars 9-79,
+; centred 4.5 chars right of the scoreboard's 0-79. Moving hsync H_SHIFT
+; chars later (R2 up) moves the main picture H_SHIFT chars left. 4.5 can't
+; be done with R2: 4 leaves the main area 4 pixels (half a mode 2 pixel)
+; right of centre, 5 would leave it 4 pixels left.
+;
+; Every hsync must stay 128 chars (64 us) after the last, so the line in
+; which R2 changes by d chars is made d chars shorter (R0 = 127-d) or longer
+; (127+d), as in chronos irq.asm. Line n: R0 = 127-d (its counter wraps
+; early). Line n+1, after that wrap: R2 = new, R0 = 127. Both groups wait for
+; H_MID (20 us after hsync), which is clear of the wrap and of the hsync
+; pulse (8 chars): if Aeris is late, the windows have over 40 us to spare.
+H_TOTAL           = 128                ; chars per line (R0+1)
+H_SYNC_S          = 98                 ; R2 for the scoreboard (MOS mode 2 value)
+H_SHIFT           = 5
+H_SYNC_M          = H_SYNC_S+H_SHIFT   ; R2 for the main area
+H_MID             = 10                 ; WAIT h position (2 us units)
+LINE_HS_MAIN      = 20                 ; hsync to main: lines 20-21 (blank)
+LINE_HS_SCORE     = LINE_MAIN_END+2    ; hsync to scoreboard: lines 258-259 (blank)
+
         .section "text","acrx"
 
         .a16
@@ -116,6 +137,13 @@ ae_nula_x:        AE_MOVE           $2, $22, $20               ; NuLA h-scroll f
                   AE_MOVE           $2, SEQCTL_IX, SEQCTL_DISPBANK
 ae_bank_m:        AE_MOVE           $2, SEQCTL_VAL, $00        ; HDMI display bank for M <==== patched
 
+                  ; hsync to the main area's position (display is off)
+                  AE_WAIT           $1FF, $1F, LINE_HS_MAIN, H_MID
+                  AE_MOVE16I        $2, $00, $0000 | (H_TOTAL-1-H_SHIFT) ; R0: this line H_SHIFT chars short
+                  AE_WAIT           $1FF, $1F, LINE_HS_MAIN+1, H_MID
+                  AE_MOVE16I        $2, $00, $0200 | H_SYNC_M  ; R2: hsync H_SHIFT chars later from now on
+                  AE_MOVE16I        $2, $00, $0000 | (H_TOTAL-1) ; R0 back to normal
+
                   AE_WAIT           $1FF, $00, LINE_MAIN_TOP-1, 0
                   AE_MOVE16I        $2, $00, $0800             ; R8: display on: fixed top edge
                   AE_MOVE16I        $2, $00, $0400 | (M_ROWS-1) ; R4 for M: after S's end (line 31), before M row 9
@@ -129,10 +157,17 @@ ae_r5m:           AE_MOVE16I        $2, $00, $0507             ; R5 = 7-s: M adj
 
                   AE_WAIT           $1FF, $00, LINE_MAIN_END-1, 0
                   AE_MOVE16I        $2, $00, $0830             ; R8: display off: fixed bottom edge
-                  AE_MOVE           $2, $22, $20               ; NuLA for S: no h-scroll (display is off)
+                  AE_MOVE           $2, $22, $20               ; NuLA for S: full h-scroll (display is off)
                   AE_MOVE           $2, $22, $30               ; NuLA for S: no left blank
                   AE_MOVE           $2, SEQCTL_IX, SEQCTL_DISPBANK
                   AE_MOVE           $2, SEQCTL_VAL, $00        ; HDMI display bank 0 (FA) for S
+
+                  ; hsync back to the scoreboard's position (display is off)
+                  AE_WAIT           $1FF, $1F, LINE_HS_SCORE, H_MID
+                  AE_MOVE16I        $2, $00, $0000 | (H_TOTAL-1+H_SHIFT) ; R0: this line H_SHIFT chars long
+                  AE_WAIT           $1FF, $1F, LINE_HS_SCORE+1, H_MID
+                  AE_MOVE16I        $2, $00, $0200 | H_SYNC_S  ; R2: hsync back to normal from now on
+                  AE_MOVE16I        $2, $00, $0000 | (H_TOTAL-1) ; R0 back to normal
 
                   AE_WAIT           $1FF, $00, LINE_SCORE-1, 0
                   AE_MOVE16I        $2, $00, $0800             ; R8: display on for the scoreboard
