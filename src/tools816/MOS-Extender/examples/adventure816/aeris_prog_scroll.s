@@ -8,11 +8,16 @@
 ; when it restarts at vsync and sets it at LINE_FLAG, once the scoreboard has
 ; finished. From then until the next frame's WAIT 12 nothing the CPU changes
 ; is on screen, so aeris_scroll_waitvsync waits for the flag with interrupts
-; off, patches the program, switches the display bank and clears the flag.
+; off, patches the program and clears the flag.
+;
+; HDMI display bank: Aeris writes it (seq-ctl index 2) in blanking, the main
+; area's bank (patched) at WAIT 12 and bank 0 (FA) for the scoreboard after
+; line 255. seq-ctl is reached at FF FE02/03
 
 AERIS_CTL         = $FEFEB0            ; Aeris control register (little-endian block)
-SEQCTL_IX         = $FBFE02            ; HDMI sequencer control index / value
-SEQCTL_VAL        = $FBFE03
+SEQCTL_IX         = $02                ; FF FE02/03: HDMI seq-ctl index / value
+SEQCTL_VAL        = $03
+SEQCTL_DISPBANK   = 2                  ; seq-ctl index: display bank (bit 0)
 
 M_ROWS            = 28
 M_DISP            = 28
@@ -38,7 +43,8 @@ NULA_BLANK_MAIN   = 9                  ; NuLA left blank (reg 3) for the main ar
 ;;   screen_addr  main area start address (3000-7FFF)
 ;;   s            fine scroll 0..7 (R5 = 1+s before, 7-s after the main area)
 ;;   nula_x       NuLA horizontal scroll 0..7 for the main area
-;;   disp_bank    HDMI display bank 0/1 to show next frame, <0 = don't switch
+;;   disp_bank    HDMI display bank 0/1 for the main area next frame,
+;;                <0 = leave it (the scoreboard always shows bank 0)
 ;; Args: A, then 4,S / 6,S / 8,S at entry (vbcc pushes each as 16 bits).
 		.global _aeris_scroll_waitvsync
 _aeris_scroll_waitvsync:
@@ -81,10 +87,9 @@ _aeris_scroll_waitvsync:
 
 		lda	10,S		; disp_bank high byte: negative = no switch
 		bmi	.nobank
-		lda	#2
-		sta	>SEQCTL_IX
 		lda	9,S
-		sta	>SEQCTL_VAL
+		and	#1
+		sta	ae_bank_m+2	; main area display bank
 .nobank:
 		lda	#$80		; clear the flag, keep act
 		sta	>AERIS_CTL
@@ -108,6 +113,8 @@ ae_r13m:          AE_MOVE16I        $2, $00, $0D00 		;                  <==== pa
                   AE_MOVE16I        $2, $00, $077F             ; R7 = 127: no vsync in M (S vsync has passed)
 ae_nula_x:        AE_MOVE           $2, $22, $20               ; NuLA h-scroll for M <==== patched
                   AE_MOVE           $2, $22, $30 | NULA_BLANK_MAIN ; NuLA left blank for M
+                  AE_MOVE           $2, SEQCTL_IX, SEQCTL_DISPBANK
+ae_bank_m:        AE_MOVE           $2, SEQCTL_VAL, $00        ; HDMI display bank for M <==== patched
 
                   AE_WAIT           $1FF, $00, LINE_MAIN_TOP-1, 0
                   AE_MOVE16I        $2, $00, $0800             ; R8: display on: fixed top edge
@@ -124,6 +131,8 @@ ae_r5m:           AE_MOVE16I        $2, $00, $0507             ; R5 = 7-s: M adj
                   AE_MOVE16I        $2, $00, $0830             ; R8: display off: fixed bottom edge
                   AE_MOVE           $2, $22, $20               ; NuLA for S: no h-scroll (display is off)
                   AE_MOVE           $2, $22, $30               ; NuLA for S: no left blank
+                  AE_MOVE           $2, SEQCTL_IX, SEQCTL_DISPBANK
+                  AE_MOVE           $2, SEQCTL_VAL, $00        ; HDMI display bank 0 (FA) for S
 
                   AE_WAIT           $1FF, $00, LINE_SCORE-1, 0
                   AE_MOVE16I        $2, $00, $0800             ; R8: display on for the scoreboard
