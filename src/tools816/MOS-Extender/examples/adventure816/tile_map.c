@@ -209,6 +209,39 @@ void draw_front_nosave_col(uint8_t flags, uint8_t col) {
 	} while (--j);	
 }
 
+void draw_front_nosave_row(uint8_t flags, uint8_t row) {
+
+	scr_addr16 = XY_to_dma_scr_adr16(0, TILE_Y_SZ * (uint16_t)row);
+
+	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
+	WR8_CS_BLIT_MASK_FIRST(0xFF);
+	WR8_CS_BLIT_MASK_LAST(0xFF);
+
+	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);	
+	WR16_CS_BLIT_STRIDE_B(TILE_X_SZ >> 1);
+
+	tile_ptr = (uint8_t *)(map_ptr_offset + map_layer_size) + row * map_width;
+	coll_ptr = tile_ptr + map_layer_size;
+
+	j = ROOM_SZ_X;
+	do {
+		tileno = *tile_ptr++;
+		coll = *coll_ptr++;
+		nocollide = coll & 0x80;
+		if (tileno 
+			&& 
+			(	nocollide && (flags & 0x01)
+			||	!nocollide && (flags & 0x02)
+			)) {
+			front_spr_addr(tileno-1);
+			spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
+		}
+
+		SCRINC(scr_addr16, 64);
+
+	} while (--j);	
+}
 
 void draw_front(uint8_t flags) {
 	// specialised sprite plot - no bounds checking, all x are even
@@ -501,7 +534,7 @@ void set_offset(BOOL force, int16_t x, int16_t y) {
 		new_tile_off_y = 0;
 		scroll_off_y = 0;
 	} 
-	
+
 	if (force || new_tile_off_x != tile_off_x || new_tile_off_y != tile_off_y) {
 
 		tile_off_x = new_tile_off_x;

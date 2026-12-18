@@ -595,6 +595,16 @@ int main(void) {
 			SCRDEC(screen_base, 64);
 			draw_map_col(map_ptr_offset, 0);
 			draw_front_nosave_col(0x02, 0);
+		} else if (bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y + 1 && bufstate->tile_off_x == tile_off_x) {
+			// it's just a jump to the left
+			SCRINC(screen_base, 640*3);
+			draw_map_row(map_ptr_offset, ROOM_SZ_Y-1);
+			draw_front_nosave_row(0x02, ROOM_SZ_Y-1);
+		} else if (bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y - 1 && bufstate->tile_off_x == tile_off_x) {
+			// a step to the right
+			SCRDEC(screen_base, 640*3);
+			draw_map_row(map_ptr_offset, 0);
+			draw_front_nosave_row(0x02, 0);
 		} else if (bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y) {
 			screen_base = SCR_BASE;
 			// re draw background

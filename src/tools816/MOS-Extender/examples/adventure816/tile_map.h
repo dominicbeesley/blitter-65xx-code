@@ -34,12 +34,14 @@ extern uint8_t get_tile_at(uint8_t layer, int8_t x, int8_t y);
 extern void draw_front(uint8_t flags);
 extern void draw_front_nosave(uint8_t flags);
 extern void draw_front_nosave_col(uint8_t flags, uint8_t col);
+extern void draw_front_nosave_row(uint8_t flags, uint8_t row);
 extern void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB);
 extern uint16_t colcheck_at(int16_t new_x, int16_t new_y);
 extern uint8_t colcheck_hilite;	// debug: highlight the next colcheck_at's hit
 
 extern void draw_map(uint8_t *map);
 extern void draw_map_col(uint8_t *map, uint8_t col);
+extern void draw_map_row(uint8_t *map, uint8_t row);
 extern void draw_map_right(uint8_t *map);
 extern void set_offset(BOOL force, int16_t x, int16_t y);
 extern void set_map(mapdef_t *map);
