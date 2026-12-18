@@ -257,9 +257,6 @@ void spr_restore(int dblbuf) {
 }
 
 void spr_init() {
-	// all blitting to be done in wrap mode for HW scroll
-	WR16_CS_BLIT_ADDR_CD_MIN(0x3000);
-	WR16_CS_BLIT_ADDR_CD_MAX(0x8000);
 }
 
 void spr_save_start(int dblbuf) {

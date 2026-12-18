@@ -42,6 +42,7 @@ SOFTWARE.
 #include "mapdef.h"
 #include "all_maps.h"
 #include "text.h"
+#include "aeris_prog_scroll.h"
 
 DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
 DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
@@ -59,6 +60,10 @@ DECL_WR8(WR8_CRTC_DAT, sheila_CRTC_DAT)
 DECL_WR8(WR8_NULA_CTL_AUX, SHEILA_NULA_CTLAUX)
 
 DECL_RD8(REG8_SYSV_CFS_CTR, 0x000240)
+
+DECL_WR16(WR16_AERIS_PROGBASE, CS_AERIS_PROGBASE)
+DECL_WR8(WR8_AERIS_PROGBASE_BANK, CS_AERIS_PROGBASE+2)
+DECL_WR8(WR8_AERIS_CTL, CS_AERIS_CTL)
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
@@ -159,8 +164,8 @@ void char_init() {
 #define OVERLAP_Y (CHARAC_SZ_Y / 2)
 #define NUDGE_X SPEED_X			// most pixels nudged sideways per frame
 #define NUDGE_Y SPEED_Y
-#define SPEED_X 2
-#define SPEED_Y 5
+#define SPEED_X 3
+#define SPEED_Y 4
 
 uint8_t mag(int8_t x) {
 	if (x > 0)
@@ -479,6 +484,11 @@ void scr_flip() {
 		WR8_CS_SEQCTL_VAL(1);			
 		bufstate = &bufstate_arr[1];		
 	}
+
+	// set min/max ready for main screen blits
+	WR16_CS_BLIT_ADDR_CD_MIN(0x3000);
+	WR16_CS_BLIT_ADDR_CD_MAX(0x8000);
+
 }
 
 //debug
@@ -500,6 +510,10 @@ int main(void) {
 
 	// lose the left most 16 pixels for scroll wrap
 	WR8_NULA_CTL_AUX(0x39);
+
+	WR8_AERIS_PROGBASE_BANK((uint32_t)aeris_prog_scroll >> 16);
+	WR16_AERIS_PROGBASE((uint16_t)aeris_prog_scroll);
+	WR8_AERIS_CTL(0x80);	
 
 	teleported = 0;
 	screen_base = SCR_BASE;
@@ -545,19 +559,21 @@ int main(void) {
 	// clear restore
 	spr_restore_init();
 
-	
 
 	while (1) {
 		wait_vsync();
 
-		WR8_CRTC_IX(12);
-		WR8_CRTC_DAT(screen_base2 >> 11);
-		WR8_CRTC_IX(13);
-		WR8_CRTC_DAT((screen_base2 >> 3));
+//		WR8_CRTC_IX(12);
+//		WR8_CRTC_DAT(screen_base2 >> 11);
+//		WR8_CRTC_IX(13);
+//		WR8_CRTC_DAT((screen_base2 >> 3));
+
+		aeris_prog_update(screen_base2, (scroll_off_y & 0x7) ^ 0x7);
 
 		WR8_NULA_CTL_AUX((scroll_off_x & 1)?0x20:0x24);
 
 		scr_flip();
+
 
 		spr_restore(dblbuf_flag);
 
@@ -601,10 +617,15 @@ int main(void) {
 		spr_save_end(dblbuf_flag);
 
 		screen_base2 = screen_base;
-		SCRINC(screen_base2, ((scroll_off_x & 0x0E) << 2));
-		uint16_t c = screen_base;
-		SCRINC(c, 0x4B00 + 64 + ((scroll_off_x & 0x0E) << 2));
-		setcursor(c);
+		SCRINC(screen_base2, ((scroll_off_x & 0x0E) << 2) + ((scroll_off_y & 0x18) * 80));
+
+		// all score blitting to be done in wrap mode for HW scroll
+		WR16_CS_BLIT_ADDR_CD_MIN(0x2880);
+		WR16_CS_BLIT_ADDR_CD_MAX(0x3000);
+
+		if (dblbuf_enable)
+			WR8_CS_BLIT_ADDR_C_BANK(0xFA);
+		setcursor(SCORE_BASE+64);
 
 		plot_hex8(frames_elapsed());
 

@@ -67,7 +67,8 @@ void plot_char(char c) {
 	WR8_CS_BLIT_FUNCGEN(0xC0); // just plot data B through A
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_A | BLITCON_EXEC_C | BLITCON_EXEC_D);
 	WR8_CS_BLIT_BLITCON(BLITCON_ACT_ACT | BLITCON_ACT_CELL | BLITCON_ACT_MODE_4BBP | BLITCON_ACT_WRAP);
-	SCRINC(cursor, 4*8);
+	//SCRINC(cursor, 4*8);
+	cursor+=4*8;
 }
 
 void plot_hexN(uint8_t i) {

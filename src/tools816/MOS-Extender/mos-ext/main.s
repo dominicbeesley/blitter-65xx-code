@@ -422,7 +422,7 @@ hw_vectors_data:
 		.word	0		; n/a
 
 
-BLTURBOSTR:	.byte	"BLTURBO L01", $0D
+BLTURBOSTR:	.byte	"BLTURBO L07", $0D
 
 
 

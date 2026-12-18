@@ -63,6 +63,7 @@ int16_t tile_off_x;
 int16_t tile_off_y;
 uint8_t tilemap[TILE_MAP_SZ];
 int16_t scroll_off_x;
+int16_t scroll_off_y;
 
 BOOL teleported = FALSE;
 
@@ -492,9 +493,16 @@ void set_offset(BOOL force, int16_t x, int16_t y) {
 		
 
 	if (new_tile_off_y + (ROOM_SZ_Y - 1) >= map_height)
+	{
 		new_tile_off_y = map_height - (ROOM_SZ_Y - 1);
-	else if (new_tile_off_y < 0)
+		scroll_off_y = 0;
+	}
+	else if (new_tile_off_y < 0){
 		new_tile_off_y = 0;
+		scroll_off_y = 0;
+	} else {
+		scroll_off_y = char_y % TILE_Y_SZ;
+	}
 
 	if (force || new_tile_off_x != tile_off_x || new_tile_off_y != tile_off_y) {
 

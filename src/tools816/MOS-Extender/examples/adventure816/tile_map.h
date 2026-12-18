@@ -48,6 +48,7 @@ extern void set_map(mapdef_t *map);
 extern int16_t tile_off_x;
 extern int16_t scroll_off_x;
 extern int16_t tile_off_y;
+extern int16_t scroll_off_y;
 
 extern mapdef_t *map_cur;
 extern uint8_t *map_ptr;

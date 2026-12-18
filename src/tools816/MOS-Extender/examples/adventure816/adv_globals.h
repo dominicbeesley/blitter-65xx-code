@@ -101,7 +101,7 @@ extern char tilemap[];
 #define COLOBJ_FLAG_NOCOL 0x80
 #define COLOBJ_FLAG_BORDER_NORTH 0x01
 
-
+#define SCORE_BASE      0x2880
 #define SCR_BASE        0x3000          
 #define SCR_END         0x8000
 #define SCR_SIZE        (SCR_END - SCR_BASE)

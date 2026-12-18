@@ -30,23 +30,23 @@ Log     Phys
                 | EMU NMI / Econet / Ext vectors / ROM private pointers   |
 0E00    00 0E00 +---------------------------------------------------------+     00 0E00
                 |      ROM workspace or Language reserved for 8-bit       |
-1000    FF 1000 +                          +----+-------------------------+     00 1000 
-                B                          B    |                         |
-                B      ROM workspace       B    |  BLTURBO Lxx reserved   |
-1900 (PAGE)     B--------------------------B    |                         |
-                B  MOS-EXT loader/emu code B    |                         |
-                B  (MAIN, 1900-21FF)       B    |                         |
-2200            B--------------------------B    |                         |
-                B  MOS-EXT native handlers B    |                         |
-                B  (NATH, run at FF 2200)  B    |                         |
-2D00            B--------------------------B    |                         |
-                B  MOS-EXT BSS             B    |                         |
-                B  (emu_err_buf etc.)      B    |                         |
-3000            B--------------------------B    |                         |
-         HIMEM  B                          B    |                         |
-                B      Screen Memory       B    |                         |
-                B                          B    |                         |
-                B                          B    |                         |
+                |                                                         |
+                |                                                         |
+                |                                                         |
+1900 (PAGE)     |---------------------------------------------------------|
+                |  MOS-EXT loader/emu code                                |
+                |  (MAIN, 1900-21FF)                                      |
+2200            |---------------------------------------------------------|
+                |  MOS-EXT native handlers                                |
+                |  (NATH, run at FF 2200)                                 |
+2D00            |---------------------------------------------------------|
+                |  MOS-EXT BSS                                            |
+                |  (emu_err_buf etc.)                                     |
+3000    FF 3000 |--------------------------+----+-------------------------|
+         HIMEM  |                          |    |                         |
+                |      Screen Memory       |    | RESERVED                |
+                |                          |    |                         |
+                |                          |    |                         |
 8000    XX XXXX +--------------------------+    +-------------------------+     00 8000
                 S                          S    | BLTUTIL workspace       |
                 S      Paged ROMs          S    +-------------------------+     00 8C00
@@ -73,7 +73,7 @@ C000    FF C000 +-----------------+--------+----+-------------------------|     
                 M      MOS ROM    | HAZEL                  (may be moved  |
                 M                 |                            in future) |
 E000    FF E000 M-----------------+---------------------------------------|
-				        M                          M    |                         |     00 E000
+                                    M                          M    |                         |     00 E000
                 M                          M    |                         |
                 M      MOS ROM             M    |    FREE [1]             |
                 M                          M    |                         |
