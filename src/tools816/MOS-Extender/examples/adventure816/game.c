@@ -474,14 +474,10 @@ void scr_flip() {
 	else if (dblbuf_flag == 0) {
 		dblbuf_flag = 1;
 		WR8_CS_BLIT_ADDR_C_BANK(0xFB);
-		WR8_CS_SEQCTL_IX(2);	
-		WR8_CS_SEQCTL_VAL(0);	
 		bufstate = &bufstate_arr[0];		
 	} else {
 		dblbuf_flag = 0;
 		WR8_CS_BLIT_ADDR_C_BANK(0xFA);
-		WR8_CS_SEQCTL_IX(2);	
-		WR8_CS_SEQCTL_VAL(1);			
 		bufstate = &bufstate_arr[1];		
 	}
 
@@ -561,16 +557,15 @@ int main(void) {
 
 
 	while (1) {
-		wait_vsync();
+		// waits (interrupts off) for the end of the scoreboard, then sets the
+		// next frame's scroll and shows the buffer just drawn
+		aeris_scroll_waitvsync(screen_base2, (scroll_off_y & 0x7) ^ 0x7,
+			(scroll_off_x & 1) ? 0 : 4, dblbuf_enable ? dblbuf_flag : -1);
 
 //		WR8_CRTC_IX(12);
 //		WR8_CRTC_DAT(screen_base2 >> 11);
 //		WR8_CRTC_IX(13);
 //		WR8_CRTC_DAT((screen_base2 >> 3));
-
-		aeris_prog_update(screen_base2, (scroll_off_y & 0x7) ^ 0x7);
-
-		WR8_NULA_CTL_AUX((scroll_off_x & 1)?0x20:0x24);
 
 		scr_flip();
 
