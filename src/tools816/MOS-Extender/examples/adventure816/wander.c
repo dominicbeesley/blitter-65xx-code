@@ -40,17 +40,7 @@ SOFTWARE.
 
 #include "mapdef.h"
 #include "all_maps.h"
-
-DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
-DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
-DECL_WR8(WR8_CS_SEQCTL_VAL, 0xFBFE03)
-
-DECL_RD8(RD8_FA_TEST, 0xFA7FFF)
-DECL_RD8(RD8_FB_TEST, 0xFB7FFF)
-DECL_RD8(RD8_FF_TEST, 0xFF7FFF)
-DECL_WR8(WR8_FA_TEST, 0xFA7FFF)
-DECL_WR8(WR8_FB_TEST, 0xFB7FFF)
-DECL_WR8(WR8_FF_TEST, 0xFF7FFF)
+#include "regs.h"
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {

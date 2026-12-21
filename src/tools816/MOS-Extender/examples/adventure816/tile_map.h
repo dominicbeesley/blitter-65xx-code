@@ -47,6 +47,7 @@ extern void set_offset(BOOL force, int16_t x, int16_t y);
 extern void set_map(mapdef_t *map);
 extern void draw_scoreback(uint8_t *map, uint16_t scr);
 
+extern void draw_book(uint8_t *p, uint16_t scr, int16_t w, int16_t h);
 
 extern int16_t tile_off_x;
 extern int16_t scroll_off_x;

@@ -3,18 +3,10 @@
 #include "hardware816.h"
 #include "adv_globals.h"
 #include "screenmaths.h"
+#include "regs.h"
 
 extern uint8_t map_width;
 
-DECL_WR16(WR16_CS_BLIT_STRIDE_B, CS_BLIT_STRIDE_B)
-DECL_WR16(WR16_CS_BLIT_STRIDE_C, CS_BLIT_STRIDE_C)			// note this also sets STRIDE_D
-DECL_WR8(WR8_CS_BLIT_HEIGHT, CS_BLIT_HEIGHT)
-DECL_WR8(WR8_CS_BLIT_WIDTH, CS_BLIT_WIDTH)
-DECL_WR8(WR8_CS_BLIT_FUNCGEN, CS_BLIT_FUNCGEN)
-DECL_WR8(WR8_CS_BLIT_BLITCON, CS_BLIT_BLITCON)
-DECL_WR16(WR16_CS_BLIT_ADDR_B, CS_BLIT_ADDR_B)
-DECL_WR16(WR16_CS_BLIT_ADDR_C, CS_BLIT_ADDR_C)
-DECL_WR8(WR8_CS_BLIT_ADDR_B_BANK, CS_BLIT_ADDR_B+2)
 
 void draw_map(uint8_t *p)
 {
@@ -27,7 +19,7 @@ void draw_map(uint8_t *p)
 	WR8_CS_BLIT_FUNCGEN(0xCC);
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
 	
-	scr = XY_to_dma_scr_adr16(0, 0);
+	scr = XY_to_dma_scr_adr16(TILE_X_SZ, 0);
 	
 	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_BACK_SPR) >> 16);
 	
@@ -58,7 +50,7 @@ void draw_map_col(uint8_t *p, uint8_t col)
 	WR8_CS_BLIT_FUNCGEN(0xCC);
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
 	
-	scr = XY_to_dma_scr_adr16(TILE_X_SZ * (uint16_t)col, 0);
+	scr = XY_to_dma_scr_adr16(TILE_X_SZ+TILE_X_SZ * (uint16_t)col, 0);
 	
 	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_BACK_SPR) >> 16);
 	
@@ -87,7 +79,7 @@ void draw_map_row(uint8_t *p, uint8_t row)
 	WR8_CS_BLIT_FUNCGEN(0xCC);
 	WR8_CS_BLIT_BLITCON(BLITCON_EXEC_B + BLITCON_EXEC_D);
 	
-	scr = XY_to_dma_scr_adr16(0, TILE_Y_SZ * (uint16_t)row);
+	scr = XY_to_dma_scr_adr16(TILE_X_SZ, TILE_Y_SZ * (uint16_t)row);
 	
 	WR8_CS_BLIT_ADDR_B_BANK(((uint32_t)DMA_BACK_SPR) >> 16);
 	
@@ -128,3 +120,4 @@ void draw_scoreback(uint8_t *p, uint16_t scr)
 		scr+=64;
 	}
 }
+

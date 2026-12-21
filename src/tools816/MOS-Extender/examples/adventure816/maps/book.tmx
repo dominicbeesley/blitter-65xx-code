@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="7" height="6" tilewidth="16" tileheight="24" infinite="0" nextlayerid="1" nextobjectid="1">
+ <tileset firstgid="1" source="home.tsx"/>
+ <tileset firstgid="1441" source="collisions.tsx"/>
+ <layer id="1" name="Tile Layer 1" width="7" height="6">
+  <data encoding="csv">
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="front" width="7" height="6">
+  <data encoding="csv">
+1354,1355,1356,1357,1358,1359,1360,
+1394,1395,1396,1397,1398,1399,1400,
+1394,1395,1396,1397,1398,1399,1400,
+1394,1395,1396,1397,1398,1399,1400,
+1394,1395,1396,1397,1398,1399,1400,
+1434,1435,1436,1437,1438,1439,1440
+</data>
+ </layer>
+ <layer id="3" name="coll" width="7" height="6">
+  <data encoding="csv">
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,
+0,0,0,0,0,0,0
+</data>
+ </layer>
+</map>

@@ -1,0 +1,27 @@
+<tile-cutter>
+<!-- note paths are relative to build location -->
+<palette file="main.pal">
+	<ent>#271f2a</ent>
+	<ent>#543940</ent>
+	<ent>#5e382f</ent>
+	<ent>#c43b39</ent>
+	<ent>#7e574b</ent>
+	<ent>#666471</ent>
+	<ent>#2b76b4</ent>
+	<ent>#3f7f45</ent>
+	<ent>#96785a</ent>
+	<ent>#b18253</ent>
+	<ent>#399edd</ent>
+	<ent>#36ba40</ent>
+	<ent>#9ea4aa</ent>
+	<ent>#a2ee63</ent>
+	<ent>#e8d5aa</ent>
+	<ent>#d8d9d6</ent>
+</palette><!-- note paths are relative to build location -->
+<dest file="font2.til" size-x="8" size-y="8" mask="y">
+	<source file="src-graphics/font2.png" />
+	<!-- walking down -->
+	<move x="0" y="0"/>
+	<cut x="16" y="6" dir="rd"/>
+</dest>
+</tile-cutter>

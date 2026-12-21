@@ -38,6 +38,7 @@ extern char tilemap[];
 
 #define DMA_LOADBUFFER  ((void *)0xFF4000)
 #define	DMA_CHARAC_SPR	((void *)0x150000)
+#define	DMA_FONT_SPR	((void *)0x151000)
 #define CHARAC_SZ_X	16
 #define CHARAC_SZ_Y	24
 #define CHARAC_SPR_MO	(8*24)				// mask offset from start of spr

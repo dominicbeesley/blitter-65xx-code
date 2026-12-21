@@ -48,7 +48,7 @@ $(MOSEXT_BIN): FORCE
 
 #----------------------------------------------------------------- programs
 # per program: C files (compiled together), .s files, and map data or not
-game_C=		game   dma tile_map sprite draw_map adval text
+game_C=		game   dma tile_map sprite draw_map adval text text2 fontsizes
 game_S=		startup screenmaths aeris_prog_scroll
 game_MAPS=	yes
 wander_C=	wander dma tile_map sprite draw_map text
@@ -141,6 +141,8 @@ $(TILES_DIR)/charac.til: maps/character.tilecuts.xml src-graphics/character.png
 $(TILES_DIR)/ish1.til: maps/ish1.tilecuts.xml src-graphics/ish1.png
 	$(SCRIPTS)/tilecutter.py maps/ish1.tilecuts.xml $(shell pwd) $(TILES_DIR)
 
+$(TILES_DIR)/font2.til: maps/font2.tilecuts.xml src-graphics/font2.png
+	$(SCRIPTS)/tilecutter.py maps/font2.tilecuts.xml $(shell pwd) $(TILES_DIR)
 
 $(TILES_DIR)/%.rle: $(TILES_DIR)/%.til scripts/runlengthencode.pl
 	scripts/runlengthencode.pl $< $@
@@ -155,6 +157,7 @@ DISC_TILES=	T.ISH1:ish1.rle \
 		T.OBACK:over.back.rle \
 		T.OFRONT:over.front.rle \
 		T.OCOLL:over.collide.rle \
+		T.FONT2:font2.rle \
 		M.OVER:over.map.rle
 TILES=		$(addprefix $(TILES_DIR)/, $(foreach t,$(DISC_TILES),$(word 2,$(subst :, ,$(t)))))
 

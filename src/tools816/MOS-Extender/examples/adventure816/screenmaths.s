@@ -67,8 +67,6 @@ _XY_to_dma_scr_adr16:
         adc     <r1
         clc
         adc     _screen_base
-        clc
-        adc     #64
 
         cmp     #$8000
         bcc     .s1

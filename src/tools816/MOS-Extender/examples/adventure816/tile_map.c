@@ -31,25 +31,8 @@ SOFTWARE.
 #include "sprite.h"
 #include "mapdef.h"
 #include "dma.h"
+#include "regs.h"
 
-//---------------------- register read/write declarations
-DECL_RD8(RD8_CS_BLIT_BLITCON, CS_BLIT_BLITCON)
-DECL_WR16(WR16_CS_BLIT_ADDR_A, CS_BLIT_ADDR_A)
-DECL_WR16(WR16_CS_BLIT_ADDR_B, CS_BLIT_ADDR_B)
-DECL_WR16(WR16_CS_BLIT_STRIDE_A, CS_BLIT_STRIDE_A)
-DECL_WR16(WR16_CS_BLIT_STRIDE_B, CS_BLIT_STRIDE_B)
-DECL_WR8(WR8_CS_BLIT_ADDR_A_BANK, CS_BLIT_ADDR_A+2)
-DECL_WR8(WR8_CS_BLIT_ADDR_B_BANK, CS_BLIT_ADDR_B+2)
-DECL_WR8(WR8_CS_BLIT_BLITCON, CS_BLIT_BLITCON)
-DECL_WR8(WR8_CS_BLIT_DATA_B, CS_BLIT_DATA_B)
-DECL_WR8(WR8_CS_BLIT_FUNCGEN, CS_BLIT_FUNCGEN)
-DECL_WR8(WR8_CS_BLIT_HEIGHT, CS_BLIT_HEIGHT)
-DECL_WR8(WR8_CS_BLIT_MASK_FIRST, CS_BLIT_MASK_FIRST)
-DECL_WR8(WR8_CS_BLIT_MASK_LAST, CS_BLIT_MASK_LAST)
-DECL_WR8(WR8_CS_BLIT_SHIFT_A, CS_BLIT_SHIFT_A)
-DECL_WR8(WR8_CS_BLIT_SHIFT_B, CS_BLIT_SHIFT_B)
-DECL_WR8(WR8_CS_BLIT_WIDTH, CS_BLIT_WIDTH)
-//----------------------
 
 mapdef_t *map_cur = NULL;
 uint8_t *map_ptr = (uint8_t *)tilemap;
@@ -131,10 +114,41 @@ static uint16_t scr_addr16;
 static uint8_t tileno;
 static uint8_t coll;
 
+
+//NOTE: this expects C/D stride to have already been setup for the screen width
+void draw_book(uint8_t *p, uint16_t scr, int16_t w, int16_t h) {
+
+	uint8_t cols, rows;
+
+	WR8_CS_BLIT_SHIFT_A(0);
+	WR8_CS_BLIT_SHIFT_B(0);
+	WR8_CS_BLIT_MASK_FIRST(0xFF);
+	WR8_CS_BLIT_MASK_LAST(0xFF);
+
+	WR16_CS_BLIT_STRIDE_A(TILE_X_SZ >> 3);	
+	WR16_CS_BLIT_STRIDE_B(TILE_X_SZ >> 1);
+	
+	
+	for (rows = h; rows; rows--) 
+	{
+		uint16_t scro = scr;
+		for (cols = w; cols; cols--) {
+			uint8_t t = *p++;
+			if (t) {
+				front_spr_addr(t-1);
+				spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr);
+			}
+			SCRINC(scr, TILE_SCR_ADDR_STRIDE_X);
+		}
+		scr = scro;
+		SCRINC(scr, SCREEN_D_STRIDE * 3);
+	}
+}
+
 //NOTE: this expects C/D stride to have already been setup for the screen width
 void draw_front_nosave(uint8_t flags) {
 
-	scr_addr16 = XY_to_dma_scr_adr16(0,0);
+	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ,0);
 
 	WR8_CS_BLIT_SHIFT_A(0);
 	WR8_CS_BLIT_SHIFT_B(0);
@@ -175,7 +189,7 @@ void draw_front_nosave(uint8_t flags) {
 
 void draw_front_nosave_col(uint8_t flags, uint8_t col) {
 
-	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ * (uint16_t)col , 0);
+	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ+TILE_X_SZ * (uint16_t)col , 0);
 
 	WR8_CS_BLIT_SHIFT_A(0);
 	WR8_CS_BLIT_SHIFT_B(0);
@@ -211,7 +225,7 @@ void draw_front_nosave_col(uint8_t flags, uint8_t col) {
 
 void draw_front_nosave_row(uint8_t flags, uint8_t row) {
 
-	scr_addr16 = XY_to_dma_scr_adr16(0, TILE_Y_SZ * (uint16_t)row);
+	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ, TILE_Y_SZ * (uint16_t)row);
 
 	WR8_CS_BLIT_SHIFT_A(0);
 	WR8_CS_BLIT_SHIFT_B(0);
@@ -246,7 +260,7 @@ void draw_front_nosave_row(uint8_t flags, uint8_t row) {
 void draw_front(uint8_t flags) {
 	// specialised sprite plot - no bounds checking, all x are even
 
-	scr_addr16 = XY_to_dma_scr_adr16(0,0);
+	scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ,0);
 
 	WR8_CS_BLIT_SHIFT_A(0);
 	WR8_CS_BLIT_SHIFT_B(0);
@@ -292,7 +306,7 @@ void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB) {
 	y = y - tile_off_y;
 
  	if (x >= 0 && x < ROOM_SZ_X && y >= 0 && y < ROOM_SZ_Y) {
-		scr_addr16 = XY_to_dma_scr_adr16(x * TILE_X_SZ, y * TILE_Y_SZ);
+		scr_addr16 = XY_to_dma_scr_adr16(TILE_X_SZ + x * TILE_X_SZ, y * TILE_Y_SZ);
 		WR8_CS_BLIT_SHIFT_A(0);
 		WR8_CS_BLIT_SHIFT_B(0);
 		WR8_CS_BLIT_MASK_FIRST(0xFF);

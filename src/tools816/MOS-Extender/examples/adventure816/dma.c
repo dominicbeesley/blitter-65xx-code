@@ -27,17 +27,7 @@ SOFTWARE.
 #include "hardware816.h"
 #include "dma.h"
 #include "types.h"
-
-//---------------------- register read/write declarations
-DECL_WR8(WR8_CS_DMA_SEL, CS_DMA_SEL)
-DECL_WR16(WR16_CS_DMA_COUNT, CS_DMA_COUNT)
-DECL_WR8(WR8_CS_DMA_DATA, CS_DMA_DATA)
-DECL_WR32(WR32_CS_DMA_DEST_ADDR, CS_DMA_DEST_ADDR)
-DECL_WR32(WR32_CS_DMA_SRC_ADDR, CS_DMA_SRC_ADDR)
-DECL_WR8(WR8_CS_DMA_CTL, CS_DMA_CTL)
-
-DECL_RD8(RD8_CS_DMA_CTL, CS_DMA_CTL)
-//----------------------
+#include "regs.h"
 
 
 void dma_clear(LPTR dma_dest_addr, uint8_t value, uint16_t count)

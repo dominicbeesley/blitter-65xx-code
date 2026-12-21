@@ -134,6 +134,10 @@ void loadcharactersprites(void) {
 	rle_load("T.ISH1", DMA_CHARAC_SPR);
 }
 
+void loadfontsprites(void) {
+	rle_load("T.FONT2", DMA_FONT_SPR);
+}
+
 void loadbacktiles(void) {
 	rle_load("T.OBACK", DMA_BACK_SPR);	
 }
@@ -158,6 +162,7 @@ int main(void) {
 	xos_wrch(2);
 
 	loadcharactersprites();
+	loadfontsprites();
 	loadbacktiles();
 	loadforetiles();
 	loadcolltiles();

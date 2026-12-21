@@ -43,27 +43,9 @@ SOFTWARE.
 #include "all_maps.h"
 #include "text.h"
 #include "aeris_prog_scroll.h"
+#include "text2.h"
+#include "regs.h"
 
-DECL_WR8(WR8_CS_BLIT_ADDR_C_BANK, CS_BLIT_ADDR_C+2)
-DECL_WR8(WR8_CS_SEQCTL_IX, 0xFBFE02)
-DECL_WR8(WR8_CS_SEQCTL_VAL, 0xFBFE03)
-
-DECL_RD8(RD8_FA_TEST, 0xFA7FFF)
-DECL_RD8(RD8_FB_TEST, 0xFB7FFF)
-DECL_RD8(RD8_FF_TEST, 0xFF7FFF)
-DECL_WR8(WR8_FA_TEST, 0xFA7FFF)
-DECL_WR8(WR8_FB_TEST, 0xFB7FFF)
-DECL_WR8(WR8_FF_TEST, 0xFF7FFF)
-
-DECL_WR8(WR8_CRTC_IX, sheila_CRTC_IX)
-DECL_WR8(WR8_CRTC_DAT, sheila_CRTC_DAT)
-DECL_WR8(WR8_NULA_CTL_AUX, SHEILA_NULA_CTLAUX)
-
-DECL_RD8(REG8_SYSV_CFS_CTR, 0x000240)
-
-DECL_WR16(WR16_AERIS_PROGBASE, CS_AERIS_PROGBASE)
-DECL_WR8(WR8_AERIS_PROGBASE_BANK, CS_AERIS_PROGBASE+2)
-DECL_WR8(WR8_AERIS_CTL, CS_AERIS_CTL)
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
@@ -108,6 +90,7 @@ void debug(unsigned int x)
 
 uint8_t charspr_ix, charspr_offs;
 uint16_t framectr;
+uint8_t talking;
 
 void wait_vsync() {
 	xos_byte(19, 0, 0);
@@ -130,6 +113,7 @@ void wait_vsync() {
 #define KEY_LT 0x08
 #define KEY_JOY 0x10
 #define KEY_SLOW 0x20
+#define KEY_TALK 0x40
 
 BOOL	slow = FALSE;
 uint8_t char_keyspressed;
@@ -148,7 +132,8 @@ const uint8_t keys[] = {
 	0xC8, // *
 	0xE1, // Z 
 	0xC5, // J
-	0xD1  // S
+	0xD1, // S
+	0xE2, // space
 };
 
 void char_init() {
@@ -382,6 +367,8 @@ void char_move(void) {
 	
 	if (char_keyspressed & KEY_SLOW)
 		slow = !slow;
+	if (char_keyspressed & KEY_TALK)
+		talking = !talking;
 
 	if (char_keyspressed & KEY_RT)
 		dx = (slow)?1:SPEED_X;
@@ -487,8 +474,6 @@ void scr_flip() {
 
 }
 
-//debug
-extern int16_t ck1, ck2;
 
 uint8_t prev_cfs_to;
 uint16_t screen_base2;
@@ -496,6 +481,7 @@ uint16_t screen_base2;
 int main(void) {
 
 
+	talking = 0;
 
 	setvbuf(stdout, NULL, _IONBF, 0);
 
@@ -565,7 +551,6 @@ int main(void) {
 	// clear restore
 	spr_restore_init();
 
-
 	while (1) {
 		// waits (interrupts off) for the end of the scoreboard, then sets the
 		// next frame's scroll and shows the buffer just drawn
@@ -612,7 +597,6 @@ int main(void) {
 			draw_front_nosave(0x02);
 		}
 
-
 		bufstate->screen_base = screen_base;
 		bufstate->map_cur = map_cur;
 		bufstate->tile_off_x = tile_off_x;
@@ -630,6 +614,16 @@ int main(void) {
 		draw_front(0x01);
 
 		spr_save_end(dblbuf_flag);
+
+
+		if (talking) {
+			uint16_t s = XY_to_dma_scr_adr16(TILE_X_SZ * 2, TILE_Y_SZ * 2);
+			draw_book((uint8_t *)((uint32_t)DMA_TILE_MAP + (uint32_t)book_def.binary_offs + book_def.width * book_def.height), s, 7, 6);
+
+			t2_setwindow(40, 56, 96, 80);
+			t2_plot_cstr("Once upon a time there was an enchanted house in a forest. It was made of Lidl hazelnut biscuits that mum ate.");
+		}
+
 
 		screen_base2 = screen_base;
 		SCRINC(screen_base2, ((scroll_off_x & 0x0E) << 2) + ((scroll_off_y & 0x18) * 80));
