@@ -2,7 +2,7 @@
 <map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="7" height="6" tilewidth="16" tileheight="24" infinite="0" nextlayerid="1" nextobjectid="1">
  <tileset firstgid="1" source="home.tsx"/>
  <tileset firstgid="1441" source="collisions.tsx"/>
- <layer id="1" name="Tile Layer 1" width="7" height="6">
+ <layer id="1" name="back" width="7" height="6">
   <data encoding="csv">
 0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,

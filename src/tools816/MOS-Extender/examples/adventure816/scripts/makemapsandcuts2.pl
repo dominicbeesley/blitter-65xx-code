@@ -36,10 +36,27 @@ use Data::Dumper;
 
 
 my %objtypes = (
-	teleport => qr/^\s*\&\w+\s*\,\s*\d+\s*\,\s*\d+\s*$/
+	Teleport => {
+		collection => "teleports",
+		ctype => "mapdef_object_teleport_t",
+		template => '$x, $y, &${map_def}_def, $dest_x, $dest_y'
+	},
+	Trigger => {
+		collection => "triggers",
+		ctype => "mapdef_object_trigger_t",
+		template => '$x, $y, $width, $height, $set'
+	},
+	Patch => {
+		collection => "patches",
+		ctype => "mapdef_object_patch_t",
+		template => '$x, $y, $width, $height, $flag'
+	}
 );
-my %collflags = (
-	nocollide => 0x80
+
+
+
+my %tileflags = (
+	above => 0x80
 	);
 
 
@@ -50,7 +67,7 @@ sub Usage {
 	}
 
 	die "
-makemaps.pl <output directory> <group name> <map binary offset> <palette> <maps>...\n
+makemaps.pl <flags.txt> <output directory> <group name> <map binary offset> <palette> <maps>...\n
 		";
 
 }
@@ -74,6 +91,10 @@ if (scalar @ARGV < 2) {
 	Usage "Too few arguments"
 }
 
+my $fn_flags=shift or Usage "No flags file specified";
+
+-f "$fn_flags" or Usage "Flags file \"$fn_flags\" doesn't exist";
+
 my $dir_out=shift or Usage "No output directory specified";
 
 -d "$dir_out" or Usage  "Output directory \"$dir_out\" does not exist";
@@ -94,6 +115,55 @@ my @tilesets = ();
 my $embed = 0;			# highest {n} of embeded tilesets
 
 my @maps = ();
+
+my @flagavail = ();
+my %flagind = ();
+my $flagstate =0;
+my $flagmax = -1;
+my $lno = 1;
+my $prev_flag_index = -1;
+open(my $fh_flagin, "<", $fn_flags) or die "Cannot open $fn_flags for input : $!";
+
+while(<$fh_flagin>) {
+	my $l = $_;
+	$l =~ s/#.*//;
+	$l =~ s/[\r\n\s]+$//;
+	
+
+	if (!$l) {
+		# whitespace - ignored
+	} elsif ($l =~ /^\[\s*(.*?)\s*\]\s*$/) {
+		# new section
+		my $sn = $1;
+		if ($sn eq "FLAGS") {
+			$flagstate = 1;
+		} else {
+			die "Unknown section in flags file \"$sn\" : $lno";
+		}
+	} elsif ($flagstate == 1 && $l =~ /^([\w_]+)\s*=\s*(\d+)$/) {
+		my ($flag, $index) = ($1, $2);
+		if ($index <= $prev_flag_index) {
+			die "Bad flag \"$flag\" index($index) < previous($prev_flag_index) : $lno"
+		}
+
+		if ($index > $prev_flag_index + 1) {
+			push @flagavail, ($prev_flag_index + 1 .. $index - 1);
+		}
+		$flagind{$flag} = $index;
+		$prev_flag_index = $index;
+		$flagmax = $index;
+
+	} else {
+		die "Unrecognised line \"$l\": $lno";
+	}
+
+	$lno++
+}
+
+close($fh_flagin);
+
+
+
 
 foreach my $fn_inmap (@ARGV) {
 	my $bn = fileparse($fn_inmap, qr/\.[^.]*/);
@@ -196,9 +266,19 @@ for (my $layer = 0; $layer <3; $layer++) {
 
 }
 
+open(my $fh_flagout, ">", $fn_flags) or die "Cannot open $fn_flags for output : $!";
+
+print $fh_flagout "[FLAGS]\n";
+
+foreach my $k (sort({ $flagind{$a} <=> $flagind{$b}} keys(%flagind))) {
+	print $fh_flagout "$k=$flagind{$k}\n";
+}
 
 
-my $collmask = 0; map { $collmask |= $_ } values(%collflags);
+close($fh_flagout);
+
+
+my $tileflagsmask = 0; map { $tileflagsmask |= $_ } values(%tileflags);
 
 
 my $fn_map = catfile($dir_out, $group_name . ".map");
@@ -214,6 +294,14 @@ print $fh_map_c "#include \"mapdef.h\"\n";
 print $fh_map_c "#include \"$group_name.h\"\n";
 print $fh_map_c "#include <stddef.h>\n";
 
+print $fh_map_h "\n";
+print $fh_map_h "// state flag inicides\n";
+
+foreach my $flag (sort { $flagind{$a} <=> $flagind{$b} } keys(%flagind)) {
+	print $fh_map_h "#define FLAG_" . uc($flag) . " " . $flagind{$flag} . "\n";
+}
+
+print $fh_map_h "\n";
 
 my $bin_offs_rtot = 0;
 
@@ -223,6 +311,17 @@ foreach my $map (@maps) {
 
 	print $fh_map_h "extern mapdef_t $map->{base_name}_def;\n";
 
+	foreach my $ot (qw(Teleport Trigger Patch)) {
+		my @objs = @{$map->{"objects"}->{$ot}};
+		if (scalar(@objs) != 0) {
+			printf $fh_map_c "mapdef_object_%s_t %s_obj_%s_def[] = {\n", lc($ot), $map->{base_name}, lc($ot);
+			print $fh_map_c "\t{ " . join(" },\n\t{", @objs) . " }\n";
+			printf $fh_map_c "};\n"
+		}
+	}
+
+
+	printf $fh_map_c "\n";
 	print $fh_map_c "mapdef_t $map->{base_name}_def = {\n";	
 	printf $fh_map_c "\t(unsigned int)%s+%d,\n", $map_bin_offs, $bin_offs_rtot;
 	print $fh_map_c "\t$map->{width}, //width\n";
@@ -232,18 +331,18 @@ foreach my $map (@maps) {
 	print $fh_map_c "\t" . mapref($map, "east") . ",\n";
 	print $fh_map_c "\t" . mapref($map, "west") . ",\n";
 
-	# objects: each object braced; an empty list is { 0 } (C99 has no
-	# empty {}; members not given are zeroed)
-	if (@{$map->{objects}}) {
-		print $fh_map_c "\t{\n";
-		foreach my $obj (@{$map->{objects}}) {
-			printf $fh_map_c "\t\t{ MAPDEF_OBJ_TYPE_%s, %d, %d, { %s } },\n", uc($obj->{type}), $obj->{x}, $obj->{y}, $obj->{val};
-		}
-		print $fh_map_c "\t}\n";
-	} else {
-		print $fh_map_c "\t{ 0 }\n";
-	}
+	foreach my $ot (qw(Teleport Trigger Patch)) {
 
+		my @objs = @{$map->{"objects"}->{$ot}};
+
+		printf $fh_map_c "\t%d,\n", scalar(@objs);
+		if (scalar(@objs) != 0) {
+			printf $fh_map_c "\t%s_obj_%s_def,\n", $map->{base_name}, lc($ot);
+		} else {
+			print $fh_map_c "\tNULL,\n";
+		}
+
+	}	
 
 	print $fh_map_c "};\n";
 	
@@ -261,16 +360,16 @@ foreach my $map (@maps) {
 	for (my $row = 0; $row < $map->{height}; $row++) {
 		for (my $col = 0; $col < $map->{width}; $col++) {
 			my $v = $l->[$ix];
-			($v & $collmask) and die "$v in collision layer too high > $collmask";
+			($v & $tileflagsmask) and die "$v in collision layer too high > $tileflagsmask";
 			foreach my $l (@{$map->{layers}}) {
 				my $x = $l->[$ix];
 				my $tsid = $x->{tsid};
 				if ($tsid) {
 					my $props = $x->{ts}->{props}->{$tsid};
 					foreach my $p (keys %{$props}) {
-						if ($props->{$p} eq "true" && exists $collflags{$p}) {
-							$v |= $collflags{$p};
-#							print "$row $col $p $collflags{$p} $v\n";
+						if ($props->{$p} eq "true" && exists $tileflags{$p}) {
+							$v |= $tileflags{$p};
+#							print "$row $col $p $tileflags{$p} $v\n";
 						}
 					}		
 				}
@@ -365,43 +464,82 @@ sub do_map {
 
 
 	# map objects
-	my @objects = ();
+	my %objects = ();
+
+	foreach my $ot (keys(%objtypes)) {
+		$objects{$ot} = [];
+	}
+
+
 	foreach my $xel_obj ($xel_inmap->findnodes("objectgroup/object")) {
 		my $obj_id = $xel_obj->getAttribute("id") // 0;
 
 
 		my $obj_x = $xel_obj->getAttribute("x") // 0;
 		my $obj_y = $xel_obj->getAttribute("y") // 0;
+		my $obj_w = $xel_obj->getAttribute("width") // 0;
+		my $obj_h = $xel_obj->getAttribute("height") // 0;
+		my $obj_type = $xel_obj->getAttribute("type");
+
+		if (!$obj_type) {
+			print STDERR "No type for object $obj_id\n";
+			next;
+		}
 
 		print STDERR "OBJ: $obj_id $obj_x $obj_y\n";
 
-		if ($obj_x % $tilesz_x != 0 and $obj_y % $tilesz_y != 0) {
+		if ($obj_x % $tilesz_x != 0 or $obj_y % $tilesz_y != 0 or $obj_w % $tilesz_x !=0 or $obj_h % $tilesz_y !=0) {
 			print STDERR "WARNING ignorning object $obj_id, must be placed on grid\n";
 			next;
 		}
 		$obj_x = int($obj_x / $tilesz_x);
-		$obj_y = int($obj_y / $tilesz_y) - 1;	# for some reason tiled makes x y the bottom left of the tile!
+		$obj_y = int($obj_y / $tilesz_y);
+		$obj_w = int($obj_w / $tilesz_x);
+		$obj_h = int($obj_h / $tilesz_y);
 
+		if ($obj_w <= 0 or $obj_h <= 0) {
+			print STDERR "WARNING ignorning object $obj_id, bad width or height ($obj_w, $obj_h)\n";
+			next;			
+		}
+
+		my $objdef = $objtypes{$obj_type};
+
+		if (!$objdef) {
+			print STDERR "WARNING ignorning object $obj_id, unknown type $obj_type\n";
+			next;
+		}
+
+
+		my %props = (
+			"x" => $obj_x,
+			"y" => $obj_y,
+			"width" => $obj_w,
+			"height" => $obj_h
+		);
 		foreach my $xel_prop ($xel_obj->findnodes("properties/property")) {
 			my $p_name = $xel_prop->getAttribute("name");
 			my $p_val = $xel_prop->getAttribute("value");
+			my $p_type = $xel_prop->getAttribute("propertytype") // "";
 
-			my $re = $objtypes{$p_name};
+			# assign "flag" indices
+			if ($p_type eq "Flag") {
+				if (!exists($flagind{$p_val})) {
+					my $nv = shift @flagavail // ++$flagmax;
+					$flagind{$p_val} = $nv;
+				}
 
-			if ($re) {
-	
-				$p_val =~ $re or die "Bad object $obj_id property $p_name doesn't match pattern $re : \"$p_val\"";
-
-				push @objects, {
-					x => $obj_x,
-					y => $obj_y,
-					type => $p_name,
-					val => $p_val
-				};
-			} else {
-				print STDERR "WARNING: Found object with non-matching property $obj_id: $p_name\n";
+				$p_val = "FLAG_" . uc($p_val);
 			}
+
+			$props{$p_name} = $p_val;
 		}
+
+
+		my $c_val = $objdef->{template};
+		$c_val =~ s/\$\{?(\w+)\}?/$props{$1} \/\/ ''/ge;
+
+		push @{$objects{$obj_type}}, $c_val;
+		
 
 	}
 
@@ -424,39 +562,42 @@ sub do_map {
 
 	#read in the map's layers
 
-	my $xlst_layers = $xel_inmap->findnodes("layer");
-	
-	my $layer_count = $xlst_layers->size;
-	
-	$layer_count == 3 or Usage "Must have exactly 3 layers!";
-		
-	
-	for (my $layernum = 1; $layernum <= 3; $layernum++) {
-		my $xel_layer = $xlst_layers->get_node($layernum);
+
+	foreach my $layername (qw(back front coll)) {
+
+		my $xel_layer = $xel_inmap->findnodes("layer[\@name='$layername']")->[0];
+
+
 
 		my @rawlayer = ();	# the layer's data as an array of arrays of gids
 	 
- 		my $layerwidth = $xel_layer->getAttribute('width');
-		my $layerheight = $xel_layer->getAttribute('height');
- 		$layerwidth == $width || die "layer $layernum has a different width to map";
- 		$layerheight == $height || die "layer $layernum has a different height to map";
-	  
-	 	my $data = $xel_layer->findvalue("data");
-	 
-	 	# parse map into rows of columns
-	 
-	 	my @lines = split /\n/, $data;
-	 	my $j = 0;
-	 	my $lno = 0;
-	 	foreach my $l (@lines) {
-			if ($l =~ /^\s*([0-9]+(,|\s*$))+/) {
-		 		my @cols = split /\s*\,\s*/, $l;
-		 		scalar @cols == $layerwidth || die "line $lno of layer $layernum has different width ${\scalar(@cols)} <> $layerwidth $l";
-				push @rawlayer, \@cols;
-		 	}
-		}
+		if (!$xel_layer) {
+			print STDERR "WARNING: $layername missing!\n";
+			my @zs = (0) x $width;
+			push @rawlayer, (\@zs) x $height;
+		} else {
 
-		scalar @rawlayer == $layerheight or die "Layer $layernum has wrong number of rows in map data";
+	 		my $layerwidth = $xel_layer->getAttribute('width');
+			my $layerheight = $xel_layer->getAttribute('height');
+	 		$layerwidth == $width || die "layer $layername has a different width to map";
+	 		$layerheight == $height || die "layer $layername has a different height to map";
+		  
+		 	my $data = $xel_layer->findvalue("data");
+		 
+		 	# parse map into rows of columns
+		 
+		 	my @lines = split /\n/, $data;
+		 	my $lno = 0;
+		 	foreach my $l (@lines) {
+				if ($l =~ /^\s*([0-9]+(,|\s*$))+/) {
+			 		my @cols = split /\s*\,\s*/, $l;
+			 		scalar @cols == $layerwidth || die "line $lno of layer $layername has different width ${\scalar(@cols)} <> $layerwidth $l";
+					push @rawlayer, \@cols;
+			 	}
+			 	$lno++;
+			}
+			scalar @rawlayer == $layerheight or die "Layer $layername has wrong number of rows in map data";
+		}
 
 		# remap the raw layer to tileset pointer, tileset index
 
@@ -491,7 +632,7 @@ sub do_map {
 
 	return {
 		props => \%mapproperties,
-		objects => \@objects,
+		objects => \%objects,
 		width => $width,
 		height => $height,
 		layers => \@maplayers		# a flat array of tiles in col, row order

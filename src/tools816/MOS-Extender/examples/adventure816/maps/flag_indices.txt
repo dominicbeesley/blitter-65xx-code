@@ -1,0 +1,5 @@
+[FLAGS]
+boop=0
+secret_door=1
+pie=2
+chips=10

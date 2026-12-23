@@ -121,8 +121,8 @@ $(BUILD)/%.o: $(TILES_DIR)/%.c mapdef.h
 $(TILES_DIR)/over.c $(TILES_DIR)/over.h $(TILES_DIR)/over.map \
 $(TILES_DIR)/over.tilecuts.xml &: \
 		$(wildcard maps/*.tmx) $(wildcard maps/*.tsx) maps/main.pal \
-		scripts/makemapsandcuts2.pl
-	scripts/makemapsandcuts2.pl $(TILES_DIR) over 0 maps/main.pal $(wildcard maps/*.tmx)
+		scripts/makemapsandcuts2.pl maps/flag_indices.txt
+	scripts/makemapsandcuts2.pl maps/flag_indices.txt $(TILES_DIR) over 0 maps/main.pal $(wildcard maps/*.tmx)
 
 $(ALL_MAPS_H): Makefile
 	echo "#ifndef __ALLMAPS_H__" > $@

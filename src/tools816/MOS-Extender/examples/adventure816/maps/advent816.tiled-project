@@ -1,0 +1,90 @@
+{
+    "automappingRulesFile": "",
+    "commands": [
+    ],
+    "compatibilityVersion": 1100,
+    "extensionsPath": "extensions",
+    "folders": [
+        "."
+    ],
+    "properties": [
+    ],
+    "propertyTypes": [
+        {
+            "id": 1,
+            "name": "Flag",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "none",
+                "secret_door"
+            ],
+            "valuesAsFlags": false
+        },
+        {
+            "color": "#ffa45430",
+            "drawFill": true,
+            "id": 3,
+            "members": [
+                {
+                    "name": "flag",
+                    "propertyType": "Flag",
+                    "type": "string",
+                    "value": "none"
+                }
+            ],
+            "name": "Patch",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ffff5500",
+            "drawFill": true,
+            "id": 4,
+            "members": [
+                {
+                    "name": "dest_x",
+                    "type": "int",
+                    "value": -1
+                },
+                {
+                    "name": "dest_y",
+                    "type": "int",
+                    "value": -1
+                },
+                {
+                    "name": "map_def",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "Teleport",
+            "type": "class",
+            "useAs": [
+                "object",
+                "project"
+            ]
+        },
+        {
+            "color": "#ffa2a422",
+            "drawFill": true,
+            "id": 2,
+            "members": [
+                {
+                    "name": "set",
+                    "propertyType": "Flag",
+                    "type": "string",
+                    "value": "none"
+                }
+            ],
+            "name": "Trigger",
+            "type": "class",
+            "useAs": [
+                "object",
+                "project"
+            ]
+        }
+    ]
+}

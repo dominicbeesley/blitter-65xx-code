@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="24" infinite="0" nextlayerid="5" nextobjectid="12">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="30" height="30" tilewidth="16" tileheight="24" infinite="0" nextlayerid="5" nextobjectid="14">
  <properties>
   <property name="map-east" value="home2"/>
   <property name="map-west" value="home0"/>
  </properties>
  <tileset firstgid="1" source="home.tsx"/>
  <tileset firstgid="1441" source="collisions.tsx"/>
- <tileset firstgid="1601" source="home.tsx"/>
- <layer id="1" name="Tile Layer 1" width="30" height="30">
+ <layer id="1" name="back" width="30" height="30">
   <data encoding="csv">
 1161,1162,1163,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
 1201,1202,1203,1,1,1,1,1,1,1178,1179,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1202,1,
@@ -41,15 +40,15 @@
 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
 </data>
  </layer>
- <layer id="2" name="Tile Layer 2" width="30" height="30">
+ <layer id="2" name="front" width="30" height="30">
   <data encoding="csv">
 522,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,523,646,647,523,524,
 562,0,0,0,0,0,0,383,384,385,562,0,0,0,0,0,0,0,0,0,0,0,0,0,0,563,686,687,0,564,
 562,0,0,0,0,0,0,423,424,425,562,0,0,646,647,641,523,523,523,523,523,523,523,642,0,0,0,563,0,564,
-2201,0,7,8,9,10,11,463,464,465,601,0,522,686,687,0,0,0,0,0,0,0,0,0,0,641,603,642,0,564,
+601,0,7,8,9,10,11,463,464,465,601,0,522,686,687,0,0,0,0,0,0,0,0,0,0,641,603,642,0,564,
 0,0,47,48,49,50,51,0,0,0,0,0,562,0,0,0,641,523,523,523,523,523,603,642,0,0,0,0,0,564,
 0,0,87,0,0,0,91,0,214,215,0,563,524,0,561,0,0,0,0,0,0,0,0,646,647,561,0,641,642,564,
-2161,0,127,0,0,0,131,0,254,255,641,603,562,0,564,0,646,647,646,647,563,522,642,686,687,564,0,0,0,564,
+561,0,127,0,0,0,131,0,254,255,641,603,562,0,564,0,646,647,646,647,563,522,642,686,687,564,0,0,0,564,
 562,0,167,168,169,170,171,0,294,295,0,0,562,0,601,0,686,687,686,687,641,604,0,0,0,564,0,561,0,564,
 562,0,0,0,0,0,0,0,0,0,0,0,562,0,646,647,561,0,0,0,0,0,0,563,0,601,563,564,0,564,
 562,0,0,0,0,0,0,0,0,0,0,0,562,0,686,687,601,0,646,647,646,647,646,647,0,0,0,564,0,564,
@@ -75,7 +74,7 @@
 602,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,603,604
 </data>
  </layer>
- <layer id="3" name="collision" width="30" height="30" opacity="0.7">
+ <layer id="3" name="coll" width="30" height="30" opacity="0.7">
   <data encoding="csv">
 1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,1441,
 1441,0,0,0,0,0,0,1457,1441,1441,1441,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1477,1441,1441,0,1441,
@@ -110,15 +109,20 @@
 </data>
  </layer>
  <objectgroup id="4" name="objects">
-  <object id="7" gid="1497" x="64" y="192" width="16" height="24">
+  <object id="7" type="Teleport" x="64" y="168" width="16" height="24">
    <properties>
-    <property name="teleport" value="&amp;house_int1_def,4,8"/>
+    <property name="dest_x" type="int" value="4"/>
+    <property name="dest_y" type="int" value="8"/>
+    <property name="map_def" value="house_int1"/>
    </properties>
   </object>
-  <object id="11" gid="1497" x="144" y="192" width="16" height="24">
+  <object id="11" type="Teleport" x="144" y="168" width="16" height="24">
    <properties>
-    <property name="teleport" value="&amp;house_dog_def,4,8"/>
+    <property name="dest_x" type="int" value="4"/>
+    <property name="dest_y" type="int" value="8"/>
+    <property name="map_def" value="house_dog"/>
    </properties>
   </object>
+  <object id="13" gid="1375" x="48" y="360" width="16" height="24"/>
  </objectgroup>
 </map>

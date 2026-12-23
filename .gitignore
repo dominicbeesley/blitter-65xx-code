@@ -4,3 +4,4 @@ build/*
 *.sublime*
 *.NoiCtx
 *__pycache__/
+*.tiled-session

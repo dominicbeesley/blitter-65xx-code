@@ -24,6 +24,7 @@ SOFTWARE.
 */
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "hardware816.h"
 #include "adv_globals.h"
@@ -103,10 +104,8 @@ void coll_spr_addr(uint8_t tileno)
 
 }
 
-//flags & 0x01 to draw "nocollide"
-//flags & 0x02 to draw others
 
-static uint8_t nocollide;
+static BOOL tile_above;
 static uint8_t *tile_ptr;	//pointer to current "front" tile
 static uint8_t *coll_ptr;	//pointer to current "front" tile
 static uint8_t j, i;
@@ -167,11 +166,11 @@ void draw_front_nosave(uint8_t flags) {
 		do {
 			tileno = *tile_ptr++;
 			coll = *coll_ptr++;
-			nocollide = coll & 0x80;
+			tile_above = coll & COLOBJ_FLAG_ABOVE;
 			if (tileno 
 				&& 
-				(	nocollide && (flags & 0x01)
-				||	!nocollide && (flags & 0x02)
+				(	tile_above && (flags & 0x01)
+				||	!tile_above && (flags & 0x02)
 				)) {
 				front_spr_addr(tileno-1);
 				spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
@@ -206,11 +205,11 @@ void draw_front_nosave_col(uint8_t flags, uint8_t col) {
 	do {
 		tileno = *tile_ptr;
 		coll = *coll_ptr;
-		nocollide = coll & 0x80;
+		tile_above = coll & COLOBJ_FLAG_ABOVE;
 		if (tileno 
 			&& 
-			(	nocollide && (flags & 0x01)
-			||	!nocollide && (flags & 0x02)
+			(	tile_above && (flags & 0x01)
+			||	!tile_above && (flags & 0x02)
 			)) {
 			front_spr_addr(tileno-1);
 			spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
@@ -242,11 +241,11 @@ void draw_front_nosave_row(uint8_t flags, uint8_t row) {
 	do {
 		tileno = *tile_ptr++;
 		coll = *coll_ptr++;
-		nocollide = coll & 0x80;
+		tile_above = coll & COLOBJ_FLAG_ABOVE;
 		if (tileno 
 			&& 
-			(	nocollide && (flags & 0x01)
-			||	!nocollide && (flags & 0x02)
+			(	tile_above && (flags & 0x01)
+			||	!tile_above && (flags & 0x02)
 			)) {
 			front_spr_addr(tileno-1);
 			spr_plot((TILE_X_SZ>>1)-1, TILE_Y_SZ-1, BLITCON_EXEC_A + BLITCON_EXEC_B + BLITCON_EXEC_C + BLITCON_EXEC_D , scr_addr16);
@@ -279,11 +278,11 @@ void draw_front(uint8_t flags) {
 		do {
 			tileno = *tile_ptr++;
 			coll = *coll_ptr++;
-			nocollide = coll & 0x80;
+			tile_above = coll & COLOBJ_FLAG_ABOVE;
 			if (tileno 
 				&& 
-				(	nocollide && (flags & 0x01)
-				||	!nocollide && (flags & 0x02)
+				(	tile_above && (flags & 0x01)
+				||	!tile_above && (flags & 0x02)
 				)) {
 
 				front_spr_addr(tileno-1);
@@ -321,8 +320,6 @@ void draw_front_collide(uint8_t x, uint8_t y, uint8_t tileno, uint8_t colourB) {
 }
 
 
-struct mapdef_object *cur_obj;
-
 // debug: set to highlight the colliding tile found by the next colcheck_at
 // call only (the first probe of a move, not every nudge probe)
 uint8_t colcheck_hilite;
@@ -334,7 +331,7 @@ uint8_t colcheck(
 	int8_t offsx, 
 	int8_t offsy) {
 
-	coll = get_tile_at(LAYER_COLL,x,y) & 0x7F;	
+	coll = get_tile_at(LAYER_COLL,x,y) & COLOBJ_NOFLAGS;	
 	if (coll) {
 
 
@@ -423,24 +420,23 @@ uint8_t colcheck(
 		if (getbltcon() & BLITCON_ACT_COLLIDE)
 			return 0;
 
-		//we had a collision - check to see if there's an object on this square - if there
+		//we had a collision - check to see if there's a teleport on this square - if there
 		//is do its thing
 
-		cur_obj = &(map_cur->objects[0]);
-		while (cur_obj->type) {
-			if (cur_obj->x == x && cur_obj->y == y) {
-				if (cur_obj->type == MAPDEF_OBJ_TYPE_TELEPORT) {
-					set_map(cur_obj->data.teleport.map);
-
-					char_x = TILE_X_SZ * cur_obj->data.teleport.dest_x;
-					char_y = TILE_Y_SZ * cur_obj->data.teleport.dest_y;
-
-					set_offset(TRUE, char_x, char_y);
-					teleported = 1;
-					return 0;
-				}
+		uint16_t c = map_cur->teleport_count;
+		mapdef_object_teleport_t *t = map_cur->teleports;
+		while (c > 0) {
+			if (t->x == x && t->y == y) {
+				set_map(t->map);
+				char_x = TILE_X_SZ * t->dest_x;
+				char_y = TILE_Y_SZ * t->dest_y;
+				set_offset(TRUE, char_x, char_y);
+				teleported = 1;
+				return 0;
 			}
-			cur_obj++;
+
+			t++;
+			c--;
 		}
 
 //

@@ -99,8 +99,8 @@ extern char tilemap[];
 #define LAYER_FRONT 1
 #define LAYER_COLL 2
 
-#define COLOBJ_FLAG_NOCOL 0x80
-#define COLOBJ_FLAG_BORDER_NORTH 0x01
+#define COLOBJ_FLAG_ABOVE 0x80
+#define COLOBJ_NOFLAGS 0x7F
 
 #define SCORE_BASE      0x2880
 #define SCR_BASE        0x3000          

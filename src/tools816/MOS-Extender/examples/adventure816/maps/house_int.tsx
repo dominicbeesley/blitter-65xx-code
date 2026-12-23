@@ -3,32 +3,32 @@
  <image source="../src-graphics/Inner16x24.png" width="640" height="600"/>
  <tile id="96">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
  <tile id="97">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
  <tile id="98">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
  <tile id="99">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
  <tile id="100">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
  <tile id="101">
   <properties>
-   <property name="nocollide" type="bool" value="false"/>
+   <property name="above" type="bool" value="false"/>
   </properties>
  </tile>
 </tileset>
