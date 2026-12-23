@@ -189,7 +189,7 @@ foreach my $fn_inmap (@ARGV) {
 }
 
 # now we've got all the maps read in, for each layer make the layer id sets
-for (my $layer = 0; $layer <3; $layer++) {
+for (my $layer = 0; $layer <6; $layer++) {
 	
 	foreach my $ts (@tilesets) {
 		my %empty = ();
@@ -206,7 +206,7 @@ for (my $layer = 0; $layer <3; $layer++) {
 			my $gid = $t->{gid};
 			if ($gid) {
 				my $ts = $t->{ts};
-				my $u = $ts->{usages}->[$layer];
+				my $u = $ts->{usages}->[$layer % 3];
 				if (exists $u->{$tsid}) {
 					$u->{$tsid}->{count} = $u->{$tsid}->{count} + 1;
 				} else {
@@ -226,8 +226,8 @@ for (my $layer = 0; $layer <3; $layer++) {
 	# for sane cut definitions
 	my @cuts = ();
 	foreach my $ts (@tilesets) {
-		foreach my $tsid (sort { $a <=> $b } keys %{$ts->{usages}->[$layer]}) {
-			$ts->{usages}->[$layer]->{$tsid}->{lid} = $ix++;
+		foreach my $tsid (sort { $a <=> $b } keys %{$ts->{usages}->[$layer % 3]}) {
+			$ts->{usages}->[$layer % 3]->{$tsid}->{lid} = $ix++;
 		}
 	}
 
@@ -248,7 +248,7 @@ for (my $layer = 0; $layer <3; $layer++) {
 			my $gid = $t->{gid};
 			if ($gid) {
 				my $ts = $t->{ts};
-				my $u = $ts->{usages}->[$layer];
+				my $u = $ts->{usages}->[$layer % 3];
 				if (exists $u->{$tsid}) {
 					push @olayer, $u->{$tsid}->{lid};
 				} else {
@@ -290,16 +290,19 @@ open(my $fh_map_h, ">", $fn_map_h) or die "Cannot open $fn_map_h for output : $!
 open(my $fh_map_c, ">", $fn_map_c) or die "Cannot open $fn_map_c for output : $!";
 print $fh_map_h "#ifndef __MAP_${group_name}_H__\n";
 print $fh_map_h "#define __MAP_${group_name}_H__\n";
+print $fh_map_h "#include \"mapdef.h\"\n";
 print $fh_map_c "#include \"mapdef.h\"\n";
 print $fh_map_c "#include \"$group_name.h\"\n";
 print $fh_map_c "#include <stddef.h>\n";
 
 print $fh_map_h "\n";
-print $fh_map_h "// state flag inicides\n";
+print $fh_map_h "// state flag indices\n";
 
 foreach my $flag (sort { $flagind{$a} <=> $flagind{$b} } keys(%flagind)) {
 	print $fh_map_h "#define FLAG_" . uc($flag) . " " . $flagind{$flag} . "\n";
 }
+
+printf $fh_map_h "#define FLAG_COUNT %d\n", $flagmax + 1;
 
 print $fh_map_h "\n";
 
@@ -361,7 +364,7 @@ foreach my $map (@maps) {
 		for (my $col = 0; $col < $map->{width}; $col++) {
 			my $v = $l->[$ix];
 			($v & $tileflagsmask) and die "$v in collision layer too high > $tileflagsmask";
-			foreach my $l (@{$map->{layers}}) {
+			foreach my $l (@{$map->{layers}}[0..2]) {
 				my $x = $l->[$ix];
 				my $tsid = $x->{tsid};
 				if ($tsid) {
@@ -379,7 +382,39 @@ foreach my $map (@maps) {
 		}
 	}
 
-	$bin_offs_rtot += 3 * $map->{height} * $map->{width};
+	# save binary map layers 0..1
+	for (my $layer = 3; $layer < 5; $layer++) {
+		my $l = $map->{outlayers}->[$layer];
+		print $fh_map pack("C*", @$l);
+	}
+
+	# the collision layer
+	my $l = $map->{outlayers}->[5];
+	my $ix = 0;
+	for (my $row = 0; $row < $map->{height}; $row++) {
+		for (my $col = 0; $col < $map->{width}; $col++) {
+			my $v = $l->[$ix];
+			($v & $tileflagsmask) and die "$v in collision layer too high > $tileflagsmask";
+			foreach my $l (@{$map->{layers}}[3..5]) {
+				my $x = $l->[$ix];
+				my $tsid = $x->{tsid};
+				if ($tsid) {
+					my $props = $x->{ts}->{props}->{$tsid};
+					foreach my $p (keys %{$props}) {
+						if ($props->{$p} eq "true" && exists $tileflags{$p}) {
+							$v |= $tileflags{$p};
+#							print "$row $col $p $tileflags{$p} $v\n";
+						}
+					}		
+				}
+			}
+			print $fh_map pack("C", $v);
+			$ix++;
+		}
+	}
+
+
+	$bin_offs_rtot += 6 * $map->{height} * $map->{width};
 }
 
 printf $fh_map_h "#define MAP_GROUP_SIZE_%s %d\n", uc(${group_name}), $bin_offs_rtot;
@@ -563,7 +598,7 @@ sub do_map {
 	#read in the map's layers
 
 
-	foreach my $layername (qw(back front coll)) {
+	foreach my $layername (qw(back front coll patch_back patch_front patch_coll)) {
 
 		my $xel_layer = $xel_inmap->findnodes("layer[\@name='$layername']")->[0];
 

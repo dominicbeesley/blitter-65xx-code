@@ -45,7 +45,7 @@ SOFTWARE.
 #include "aeris_prog_scroll.h"
 #include "text2.h"
 #include "regs.h"
-
+#include "game_state.h"
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
@@ -285,6 +285,7 @@ void char_move(void) {
 	uint8_t obX, obY;
 
 	teleported = 0;
+	patched = 0;
 
 	/* scan keys */
 	char_keyspressed = 0;
@@ -498,6 +499,8 @@ int main(void) {
 	WR8_AERIS_CTL(0x80);	
 
 	teleported = 0;
+	patched = 0;
+	patched_prev = 0;
 	screen_base = SCR_BASE;
 
 	dblbuf_enable = dblbuf_detect();
@@ -567,30 +570,32 @@ int main(void) {
 
 		spr_restore(dblbuf_flag);
 
+		patched_prev = patched;
+		patched = FALSE;
 		char_move();
 
 		screen_base = bufstate->screen_base;
-		if (bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x + 1 && bufstate->tile_off_y == tile_off_y) {
+		if (!patched && !patched_prev && bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x + 1 && bufstate->tile_off_y == tile_off_y) {
 			// it's just a jump to the left
 			SCRINC(screen_base, 64);
 			draw_map_col(map_ptr_offset, ROOM_SZ_X-1);
 			draw_front_nosave_col(0x02, ROOM_SZ_X-1);
-		} else if (bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x - 1 && bufstate->tile_off_y == tile_off_y) {
+		} else if (!patched && !patched_prev && bufstate->map_cur == map_cur && tile_off_x == bufstate->tile_off_x - 1 && bufstate->tile_off_y == tile_off_y) {
 			// a step to the right
 			SCRDEC(screen_base, 64);
 			draw_map_col(map_ptr_offset, 0);
 			draw_front_nosave_col(0x02, 0);
-		} else if (bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y + 1 && bufstate->tile_off_x == tile_off_x) {
+		} else if (!patched && !patched_prev && bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y + 1 && bufstate->tile_off_x == tile_off_x) {
 			// it's just a jump to the left
 			SCRINC(screen_base, 640*3);
 			draw_map_row(map_ptr_offset, ROOM_SZ_Y-1);
 			draw_front_nosave_row(0x02, ROOM_SZ_Y-1);
-		} else if (bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y - 1 && bufstate->tile_off_x == tile_off_x) {
+		} else if (!patched && !patched_prev && bufstate->map_cur == map_cur && tile_off_y == bufstate->tile_off_y - 1 && bufstate->tile_off_x == tile_off_x) {
 			// a step to the right
 			SCRDEC(screen_base, 640*3);
 			draw_map_row(map_ptr_offset, 0);
 			draw_front_nosave_row(0x02, 0);
-		} else if (bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y) {
+		} else if (patched || patched_prev || bufstate->map_cur != map_cur || bufstate->tile_off_x != tile_off_x || bufstate->tile_off_y != tile_off_y) {
 			screen_base = SCR_BASE;
 			// re draw background
 			draw_map(map_ptr_offset);
@@ -637,6 +642,7 @@ int main(void) {
 		setcursor(SCORE_BASE+64+4);
 
 		plot_hex8(frames_elapsed());
+		plot_hex8(gamestate_flags[0]);
 
 //		sprintf(text_buf, "(%d %d) (%d %d) (%d %d). ", tile_off_x, tile_off_y, char_x, char_y, scroll_off_x, 0);
 //		plot_cstr(text_buf);

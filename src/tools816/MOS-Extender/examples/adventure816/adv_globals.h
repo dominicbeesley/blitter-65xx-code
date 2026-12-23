@@ -92,7 +92,7 @@ extern char tilemap[];
 #define TILE_MAP_MAX_H 30
 
 #define TILE_MAP_LAYER_SZ 	(TILE_MAP_MAX_W*TILE_MAP_MAX_H)				//tile map front offset
-#define TILE_MAP_SZ		(TILE_MAP_LAYER_SZ*3)
+#define TILE_MAP_SZ		(TILE_MAP_LAYER_SZ*6)
 #define DMA_TILE_MAP	((void *)0x180000)
 
 #define LAYER_BACK 0

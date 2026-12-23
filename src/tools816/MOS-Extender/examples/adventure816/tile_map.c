@@ -33,7 +33,7 @@ SOFTWARE.
 #include "mapdef.h"
 #include "dma.h"
 #include "regs.h"
-
+#include "game_state.h"
 
 mapdef_t *map_cur = NULL;
 uint8_t *map_ptr = (uint8_t *)tilemap;
@@ -50,6 +50,8 @@ int16_t scroll_off_x;
 int16_t scroll_off_y;
 
 BOOL teleported = FALSE;
+BOOL patched = FALSE;
+BOOL patched_prev = FALSE;
 
 int16_t char_y, char_x;
 
@@ -57,6 +59,7 @@ int16_t char_y, char_x;
 
 void set_map(mapdef_t *map);
 void set_offset(BOOL force, int16_t x, int16_t y);
+void apply_patches(void);
 
 uint8_t get_tile_at(uint8_t layer, int8_t x, int8_t y) {
 	int16_t xx = x;
@@ -69,6 +72,16 @@ uint8_t get_tile_at(uint8_t layer, int8_t x, int8_t y) {
 	return *(uint8_t *)(map_ptr + (y * map_width) + x + (layer * map_height * map_width));
 }
 
+uint8_t set_tile_at(uint8_t layer, int8_t x, int8_t y, uint8_t v) {
+	int16_t xx = x;
+	int16_t yy = y;
+	
+	if (xx < 0 || xx >= map_width)
+		return 0;
+	if (yy < 0 || yy >= map_height)
+		return 0;
+	*(uint8_t *)(map_ptr + (y * map_width) + x + (layer * map_height * map_width)) = v;
+}
 
 uint8_t getbltcon() {
 	return RD8_CS_BLIT_BLITCON();
@@ -439,6 +452,23 @@ uint8_t colcheck(
 			c--;
 		}
 
+		c = map_cur->trigger_count;
+		mapdef_object_trigger_t *tr = map_cur->triggers;
+		while (c > 0) {
+			if (x >= tr->x && y >= tr->y && x < tr->x + tr->w && y < tr->y + tr->h) {
+				if (!gamestate_get_flag(tr->set)) {
+					gamestate_set_flag(tr->set, TRUE);
+					apply_patches();
+					patched = TRUE;
+				}
+				return 0;
+			}
+
+			t++;
+			c--;
+		}
+
+
 //
 //		// tiles off the room (negative or past the edge) aren't on screen
 //		if (colcheck_hilite)
@@ -500,6 +530,24 @@ uint16_t colcheck_at(int16_t new_x, int16_t new_y)
 }
 
 
+void apply_patches(void) {
+	int c = map_cur->patch_count;
+	mapdef_object_patch_t *p = map_cur->patches;
+	while (c > 0) {
+		if (gamestate_get_flag(p->flag)) {			
+			for (int l = 0; l < 3; l++) {
+				for (int y = p->y; y < p->y + p->h; y++) {			
+					for (int x = p->x; x < p->x + p->w; x++) {
+						set_tile_at(l, x, y, get_tile_at(l+3, x, y));
+					}
+				}
+			}
+		}
+		c--;
+		p++;
+	}
+}
+
 void set_map(mapdef_t *map) {
 
 	map_cur = map;
@@ -510,9 +558,11 @@ void set_map(mapdef_t *map) {
 	map_layer_size = map_width * map_height;
 
 	//get map from DMA to tiles buffer
-	dma_copy_block(1,(void *)((uint32_t)DMA_TILE_MAP + (uint32_t)map->binary_offs), tilemap, 3*map_layer_size);
+	dma_copy_block(1,(void *)((uint32_t)DMA_TILE_MAP + (uint32_t)map->binary_offs), tilemap, 6*map_layer_size);
 
+	apply_patches();
 }
+
 
 
 void set_offset(BOOL force, int16_t x, int16_t y) {

@@ -63,5 +63,7 @@ extern int16_t map_width_px;
 extern int16_t map_height_px;
 
 extern BOOL teleported;
+extern BOOL patched;
+extern BOOL patched_prev;
 
 #endif
