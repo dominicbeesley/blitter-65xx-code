@@ -45,6 +45,7 @@ SOFTWARE.
 #include "aeris_prog_scroll.h"
 #include "text2.h"
 #include "regs.h"
+#include "types.h"
 #include "game_state.h"
 
 ///TODO: move this to a library
@@ -182,7 +183,7 @@ void face(uint8_t direction)
 // A teleport inside colcheck sets teleported and char_x/char_y itself, so
 // leave those alone then; callers stop as soon as teleported is set.
 static uint8_t try_move(int16_t x, int16_t y) {
-	if (colcheck_at(x, y))
+	if (colcheck_at(x, y, TRUE))
 		return 0;
 	if (!teleported) {
 		char_x = x;
@@ -226,7 +227,7 @@ static uint8_t nudge(int8_t sx, int8_t sy, int8_t px, int8_t py,
 	for (d = 1; d <= overlap; d++) {
 		for (side = 1; side >= -1; side -= 2) {
 			if (!colcheck_at(char_x + sx + side * px * d,
-					 char_y + sy + side * py * d)
+					 char_y + sy + side * py * d, FALSE)
 			    && step(side * px, side * py, d < n ? d : n)) {
 				if (!teleported)
 					step(sx, sy, fwd);

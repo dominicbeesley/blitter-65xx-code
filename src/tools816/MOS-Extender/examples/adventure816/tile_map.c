@@ -72,14 +72,14 @@ uint8_t get_tile_at(uint8_t layer, int8_t x, int8_t y) {
 	return *(uint8_t *)(map_ptr + (y * map_width) + x + (layer * map_height * map_width));
 }
 
-uint8_t set_tile_at(uint8_t layer, int8_t x, int8_t y, uint8_t v) {
+void set_tile_at(uint8_t layer, int8_t x, int8_t y, uint8_t v) {
 	int16_t xx = x;
 	int16_t yy = y;
 	
 	if (xx < 0 || xx >= map_width)
-		return 0;
+		return;
 	if (yy < 0 || yy >= map_height)
-		return 0;
+		return;
 	*(uint8_t *)(map_ptr + (y * map_width) + x + (layer * map_height * map_width)) = v;
 }
 
@@ -342,7 +342,9 @@ uint8_t colcheck(
 	int8_t x, 
 	int8_t y, 
 	int8_t offsx, 
-	int8_t offsy) {
+	int8_t offsy,
+	BOOL trigger
+	) {
 
 	coll = get_tile_at(LAYER_COLL,x,y) & COLOBJ_NOFLAGS;	
 	if (coll) {
@@ -440,11 +442,13 @@ uint8_t colcheck(
 		mapdef_object_teleport_t *t = map_cur->teleports;
 		while (c > 0) {
 			if (t->x == x && t->y == y) {
-				set_map(t->map);
-				char_x = TILE_X_SZ * t->dest_x;
-				char_y = TILE_Y_SZ * t->dest_y;
-				set_offset(TRUE, char_x, char_y);
-				teleported = 1;
+				if (trigger) {
+					set_map(t->map);
+					char_x = TILE_X_SZ * t->dest_x;
+					char_y = TILE_Y_SZ * t->dest_y;
+					set_offset(TRUE, char_x, char_y);
+					teleported = 1;
+				}
 				return 0;
 			}
 
@@ -456,7 +460,7 @@ uint8_t colcheck(
 		mapdef_object_trigger_t *tr = map_cur->triggers;
 		while (c > 0) {
 			if (x >= tr->x && y >= tr->y && x < tr->x + tr->w && y < tr->y + tr->h) {
-				if (!gamestate_get_flag(tr->set)) {
+				if (!gamestate_get_flag(tr->set) && trigger) {
 					gamestate_set_flag(tr->set, TRUE);
 					apply_patches();
 					patched = TRUE;
@@ -464,10 +468,9 @@ uint8_t colcheck(
 				return 0;
 			}
 
-			t++;
+			tr++;
 			c--;
 		}
-
 
 //
 //		// tiles off the room (negative or past the edge) aren't on screen
@@ -481,7 +484,7 @@ uint8_t colcheck(
 
 //new_x, new_y: character position in pixels relative to the map's top left
 //(can be negative near the left/top edge)
-static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y)
+static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y, BOOL trigger)
 {
 	//check for collision with tiles
 	uint8_t col;
@@ -501,30 +504,30 @@ static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y)
 		y--;
 	}
 	
-	col = colcheck(CHARAC_COL,x,y,xx,yy);
+	col = colcheck(CHARAC_COL,x,y,xx,yy,trigger);
 	if (col)
 		return col;
 	if (xx) {
-		col = colcheck(CHARAC_COL,x+1,y,xx-TILE_X_SZ,yy);
+		col = colcheck(CHARAC_COL,x+1,y,xx-TILE_X_SZ,yy, trigger);
 		if (col)
 			return col;
 		if (yy) {
-			col = colcheck(CHARAC_COL,x+1,y+1,xx-TILE_X_SZ,yy-TILE_Y_SZ);
+			col = colcheck(CHARAC_COL,x+1,y+1,xx-TILE_X_SZ,yy-TILE_Y_SZ, trigger);
 			if (col)
 				return col;
 		}
 	}
 	if (yy) {
-		col = colcheck(CHARAC_COL,x,y+1,xx,yy-TILE_Y_SZ);
+		col = colcheck(CHARAC_COL,x,y+1,xx,yy-TILE_Y_SZ, trigger);
 		if (col)
 			return col;
 	}
 	return 0;
 }
 
-uint16_t colcheck_at(int16_t new_x, int16_t new_y)
+uint16_t colcheck_at(int16_t new_x, int16_t new_y, BOOL trigger)
 {
-	uint16_t col = colcheck_tiles(new_x, new_y);
+	uint16_t col = colcheck_tiles(new_x, new_y, trigger);
 	colcheck_hilite = 0;
 	return col;
 }

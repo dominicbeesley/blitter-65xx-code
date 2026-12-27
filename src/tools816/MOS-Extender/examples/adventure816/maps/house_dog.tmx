@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="10" height="10" tilewidth="16" tileheight="24" infinite="0" nextlayerid="8" nextobjectid="13">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="10" height="10" tilewidth="16" tileheight="24" infinite="0" nextlayerid="8" nextobjectid="14">
  <tileset firstgid="1" source="house_int.tsx"/>
  <tileset firstgid="1001" source="collisions.tsx"/>
  <tileset firstgid="1161" source="home.tsx"/>
@@ -20,7 +20,7 @@
  <layer id="2" name="front" width="10" height="10">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,374,0,0,0,0,
 0,0,2570,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,1268,0,
 0,0,1310,0,0,0,0,0,0,0,
@@ -33,22 +33,22 @@
  </layer>
  <layer id="3" name="coll" width="10" height="10" opacity="0.7">
   <data encoding="csv">
-1010,1057,1057,1057,1057,1057,1057,1057,1057,1011,
-1026,0,0,0,0,1006,0,0,0,1025,
-1026,0,1005,0,0,0,0,0,0,1025,
-1026,0,0,0,0,0,0,0,0,1025,
-1026,0,0,0,0,0,0,0,0,1025,
-1026,0,0,0,0,0,0,0,0,1025,
-1026,0,0,0,0,0,1005,0,0,1025,
-1026,0,0,0,0,0,0,0,0,1025,
-1026,0,0,0,0,0,0,0,0,1025,
-1012,1041,1041,1041,1041,1041,1041,1041,1041,1013
+1001,1001,1001,1001,1001,1001,1001,1001,1001,1001,
+1001,0,0,0,0,1006,0,0,0,1001,
+1001,0,1005,0,0,0,0,0,0,1001,
+1001,0,0,0,0,0,0,0,0,1001,
+1001,0,0,0,0,0,0,0,0,1001,
+1001,0,0,0,0,0,0,0,0,1001,
+1001,0,0,0,0,0,1005,0,0,1001,
+1001,0,0,0,0,0,0,0,0,1001,
+1001,0,0,0,0,0,0,0,0,1001,
+1001,1001,1001,1001,1041,1001,1001,1001,1001,1001
 </data>
  </layer>
- <layer id="5" name="patch_back" width="10" height="10">
+ <layer id="5" name="patch_back" width="10" height="10" visible="0">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,3,0,
-0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,1693,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,
@@ -59,7 +59,7 @@
 0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
- <layer id="6" name="patch_front" width="10" height="10">
+ <layer id="6" name="patch_front" width="10" height="10" visible="0">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,86,0,
 0,0,0,0,0,0,0,0,0,0,
@@ -73,7 +73,7 @@
 0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
- <layer id="7" name="patch_coll" width="10" height="10">
+ <layer id="7" name="patch_coll" width="10" height="10" visible="0">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,
@@ -103,6 +103,11 @@
     <property name="dest_x" type="int" value="9"/>
     <property name="dest_y" type="int" value="8"/>
     <property name="map_def" value="home"/>
+   </properties>
+  </object>
+  <object id="13" type="Patch" x="80" y="24" width="16" height="24">
+   <properties>
+    <property name="flag" propertytype="Flag" value="secret_door"/>
    </properties>
   </object>
  </objectgroup>
