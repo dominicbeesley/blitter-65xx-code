@@ -88,9 +88,9 @@
 </data>
  </layer>
  <objectgroup id="4" name="objects">
-  <object id="8" type="Trigger" x="80" y="24" width="16" height="24">
+  <object id="8" type="SetFlag" x="80" y="24" width="16" height="24">
    <properties>
-    <property name="set" propertytype="Flag" value="secret_door"/>
+    <property name="flag" propertytype="Flag" value="secret_door"/>
    </properties>
   </object>
   <object id="9" type="Patch" x="128" y="0" width="16" height="24">

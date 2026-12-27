@@ -40,10 +40,39 @@
             ]
         },
         {
+            "color": "#ffa2a422",
+            "drawFill": true,
+            "id": 2,
+            "members": [
+                {
+                    "name": "collide",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "flag",
+                    "propertyType": "Flag",
+                    "type": "string",
+                    "value": "none"
+                }
+            ],
+            "name": "SetFlag",
+            "type": "class",
+            "useAs": [
+                "object",
+                "project"
+            ]
+        },
+        {
             "color": "#ffff5500",
             "drawFill": true,
             "id": 4,
             "members": [
+                {
+                    "name": "collide",
+                    "type": "bool",
+                    "value": false
+                },
                 {
                     "name": "dest_x",
                     "type": "int",
@@ -68,18 +97,23 @@
             ]
         },
         {
-            "color": "#ffa2a422",
+            "color": "#ffa0a0a4",
             "drawFill": true,
-            "id": 2,
+            "id": 6,
             "members": [
                 {
-                    "name": "set",
+                    "name": "collide",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "flag",
                     "propertyType": "Flag",
                     "type": "string",
                     "value": "none"
                 }
             ],
-            "name": "Trigger",
+            "name": "UnsetFlag",
             "type": "class",
             "useAs": [
                 "object",

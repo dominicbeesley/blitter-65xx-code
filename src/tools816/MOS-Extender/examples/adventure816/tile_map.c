@@ -35,7 +35,7 @@ SOFTWARE.
 #include "regs.h"
 #include "game_state.h"
 
-mapdef_t *map_cur = NULL;
+const mapdef_t *map_cur = NULL;
 uint8_t *map_ptr = (uint8_t *)tilemap;
 uint8_t *map_ptr_offset;
 uint8_t map_width;
@@ -57,7 +57,7 @@ int16_t char_y, char_x;
 
 
 
-void set_map(mapdef_t *map);
+void set_map(const mapdef_t *map);
 void set_offset(BOOL force, int16_t x, int16_t y);
 void apply_patches(void);
 
@@ -343,7 +343,7 @@ uint8_t colcheck(
 	int8_t y, 
 	int8_t offsx, 
 	int8_t offsy,
-	BOOL trigger
+	BOOL do_trigger
 	) {
 
 	coll = get_tile_at(LAYER_COLL,x,y) & COLOBJ_NOFLAGS;	
@@ -437,39 +437,41 @@ uint8_t colcheck(
 
 		//we had a collision - check to see if there's a teleport on this square - if there
 		//is do its thing
+		
+		const mapdef_trigger_base_t * const *list = map_cur->triggers;
+		const mapdef_trigger_base_t * trig;
 
-		uint16_t c = map_cur->teleport_count;
-		mapdef_object_teleport_t *t = map_cur->teleports;
-		while (c > 0) {
-			if (t->x == x && t->y == y) {
-				if (trigger) {
-					set_map(t->map);
-					char_x = TILE_X_SZ * t->dest_x;
-					char_y = TILE_Y_SZ * t->dest_y;
-					set_offset(TRUE, char_x, char_y);
-					teleported = 1;
+		if (!list) return;
+
+		while ((trig = *list++) != NULL) {
+			const mapdef_trigger_teleport_t *tele = (const mapdef_trigger_teleport_t *)trig;
+			const mapdef_trigger_flag_t *flag = (const mapdef_trigger_flag_t *)trig;
+
+			if (x >= trig->rect.topleft.x && y >= trig->rect.topleft.y && x < trig->rect.topleft.x + trig->rect.size.w && y < trig->rect.topleft.y + trig->rect.size.h) {
+				if (do_trigger)
+				{
+					switch (trig->trigger_type) {
+						case TRIGTYPE_TELEPORT:
+							set_map(tele->map);
+							char_x = TILE_X_SZ * tele->dest.x;
+							char_y = TILE_Y_SZ * tele->dest.y;
+							set_offset(TRUE, char_x, char_y);
+							teleported = 1;
+							break;
+						case TRIGTYPE_SET:
+							if (!gamestate_get_flag(flag->flag) && do_trigger) {
+								gamestate_set_flag(flag->flag, TRUE);
+								apply_patches();
+								patched = TRUE;
+							}
+							break;
+					}
 				}
-				return 0;
+				if (!trig->collide)
+					coll = 0;
 			}
 
-			t++;
-			c--;
-		}
 
-		c = map_cur->trigger_count;
-		mapdef_object_trigger_t *tr = map_cur->triggers;
-		while (c > 0) {
-			if (x >= tr->x && y >= tr->y && x < tr->x + tr->w && y < tr->y + tr->h) {
-				if (!gamestate_get_flag(tr->set) && trigger) {
-					gamestate_set_flag(tr->set, TRUE);
-					apply_patches();
-					patched = TRUE;
-				}
-				return 0;
-			}
-
-			tr++;
-			c--;
 		}
 
 //
@@ -484,7 +486,7 @@ uint8_t colcheck(
 
 //new_x, new_y: character position in pixels relative to the map's top left
 //(can be negative near the left/top edge)
-static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y, BOOL trigger)
+static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y, BOOL do_trigger)
 {
 	//check for collision with tiles
 	uint8_t col;
@@ -504,59 +506,61 @@ static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y, BOOL trigger)
 		y--;
 	}
 	
-	col = colcheck(CHARAC_COL,x,y,xx,yy,trigger);
+	col = colcheck(CHARAC_COL,x,y,xx,yy,do_trigger);
 	if (col)
 		return col;
 	if (xx) {
-		col = colcheck(CHARAC_COL,x+1,y,xx-TILE_X_SZ,yy, trigger);
+		col = colcheck(CHARAC_COL,x+1,y,xx-TILE_X_SZ,yy, do_trigger);
 		if (col)
 			return col;
 		if (yy) {
-			col = colcheck(CHARAC_COL,x+1,y+1,xx-TILE_X_SZ,yy-TILE_Y_SZ, trigger);
+			col = colcheck(CHARAC_COL,x+1,y+1,xx-TILE_X_SZ,yy-TILE_Y_SZ, do_trigger);
 			if (col)
 				return col;
 		}
 	}
 	if (yy) {
-		col = colcheck(CHARAC_COL,x,y+1,xx,yy-TILE_Y_SZ, trigger);
+		col = colcheck(CHARAC_COL,x,y+1,xx,yy-TILE_Y_SZ, do_trigger);
 		if (col)
 			return col;
 	}
 	return 0;
 }
 
-uint16_t colcheck_at(int16_t new_x, int16_t new_y, BOOL trigger)
+uint16_t colcheck_at(int16_t new_x, int16_t new_y, BOOL do_trigger)
 {
-	uint16_t col = colcheck_tiles(new_x, new_y, trigger);
+	uint16_t col = colcheck_tiles(new_x, new_y, do_trigger);
 	colcheck_hilite = 0;
 	return col;
 }
 
 
 void apply_patches(void) {
-	int c = map_cur->patch_count;
-	mapdef_object_patch_t *p = map_cur->patches;
-	while (c > 0) {
-		if (gamestate_get_flag(p->flag)) {			
+
+	const mapdef_patch_t * const *list = map_cur->patches;
+	const mapdef_patch_t *patch;
+
+	if (!list) return;
+
+	while ((patch = *list++) != NULL) {
+		if (gamestate_get_flag(patch->flag)) {			
 			for (int l = 0; l < 3; l++) {
-				for (int y = p->y; y < p->y + p->h; y++) {			
-					for (int x = p->x; x < p->x + p->w; x++) {
+				for (int y = patch->rect.topleft.y; y < patch->rect.topleft.y + patch->rect.size.h; y++) {			
+					for (int x = patch->rect.topleft.x; x < patch->rect.topleft.x + patch->rect.size.w; x++) {
 						set_tile_at(l, x, y, get_tile_at(l+3, x, y));
 					}
 				}
 			}
 		}
-		c--;
-		p++;
 	}
 }
 
-void set_map(mapdef_t *map) {
+void set_map(const mapdef_t *map) {
 
 	map_cur = map;
-	map_width = map->width;
+	map_width = map->size.w;
 	map_width_px = ((int16_t)map_width) * TILE_X_SZ;
-	map_height = map->height;
+	map_height = map->size.h;
 	map_height_px = ((int16_t)map_height) * TILE_Y_SZ;
 	map_layer_size = map_width * map_height;
 

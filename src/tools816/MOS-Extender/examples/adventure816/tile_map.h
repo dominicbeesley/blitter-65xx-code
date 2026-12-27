@@ -45,7 +45,7 @@ extern void draw_map_col(uint8_t *map, uint8_t col);
 extern void draw_map_row(uint8_t *map, uint8_t row);
 extern void draw_map_right(uint8_t *map);
 extern void set_offset(BOOL force, int16_t x, int16_t y);
-extern void set_map(mapdef_t *map);
+extern void set_map(const mapdef_t *map);
 extern void draw_scoreback(uint8_t *map, uint16_t scr);
 
 extern void draw_book(uint8_t *p, uint16_t scr, int16_t w, int16_t h);
@@ -55,7 +55,7 @@ extern int16_t scroll_off_x;
 extern int16_t tile_off_y;
 extern int16_t scroll_off_y;
 
-extern mapdef_t *map_cur;
+extern const mapdef_t *map_cur;
 extern uint8_t *map_ptr;
 extern uint8_t *map_ptr_offset;
 extern uint8_t map_width;

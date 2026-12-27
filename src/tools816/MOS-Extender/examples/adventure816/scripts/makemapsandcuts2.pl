@@ -34,22 +34,52 @@ use Data::Dumper;
 # The _lid is effectively an index into the relevant bitmap. Like globals
 # ids layer ids start at 1 with 0 meaning empty
 
+my %colldefs = (
+	triggers => {
+		ctype => "mapdef_trigger_base_t"
+	},
+	patches => {
+		ctype => "mapdef_patch_t"
+	}
+);
 
 my %objtypes = (
 	Teleport => {
-		collection => "teleports",
-		ctype => "mapdef_object_teleport_t",
-		template => '$x, $y, &${map_def}_def, $dest_x, $dest_y'
-	},
-	Trigger => {
 		collection => "triggers",
-		ctype => "mapdef_object_trigger_t",
-		template => '$x, $y, $width, $height, $set'
+		ctype => "mapdef_trigger_teleport_t",		
+		props => {
+			collide => "0",
+			map_def => "NULL", 
+			dest_x => "0",
+			dest_y => "0"
+		},
+		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_TELEPORT }, &${map_def}_def, { $dest_x, $dest_y }'
+	},
+	SetFlag => {
+		collection => "triggers",
+		ctype => "mapdef_trigger_flag_t",
+		props => {
+			collide => "0",
+			flag => "0"
+		},
+		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_SET }, $flag'
+	},
+	UnsetFlag => {
+		collection => "triggers",
+		ctype => "mapdef_trigger_flag_t",
+		props => {
+			collide => "0",
+			flag => "0"
+		},
+		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_UNSET }, $flag'
 	},
 	Patch => {
 		collection => "patches",
-		ctype => "mapdef_object_patch_t",
-		template => '$x, $y, $width, $height, $flag'
+		ctype => "mapdef_patch_t",
+		props => {
+			flag => "0"
+		},
+		template => '{ { $x, $y }, { $w, $h } }, $flag'
 	}
 );
 
@@ -182,7 +212,7 @@ foreach my $fn_inmap (@ARGV) {
 
 	$xel_inmap->localname eq "map" or die "Missing map element in tmx $fn_inmap";
 
-	my $map = do_map($xel_inmap, $indir);
+	my $map = do_map($xel_inmap, $indir, $bn);
 	$map->{name} = $fn_inmap;
 	$map->{base_name} = $bn;
 	push @maps, $map;
@@ -314,13 +344,22 @@ foreach my $map (@maps) {
 
 	print $fh_map_h "extern mapdef_t $map->{base_name}_def;\n";
 
-	foreach my $ot (qw(Teleport Trigger Patch)) {
-		my @objs = @{$map->{"objects"}->{$ot}};
-		if (scalar(@objs) != 0) {
-			printf $fh_map_c "mapdef_object_%s_t %s_obj_%s_def[] = {\n", lc($ot), $map->{base_name}, lc($ot);
-			print $fh_map_c "\t{ " . join(" },\n\t{", @objs) . " }\n";
-			printf $fh_map_c "};\n"
-		}
+	print $fh_map_c "$map->{cinsts}\n";
+
+	foreach my $ocollection (qw(triggers patches)) {
+		print STDERR "%%%% $ocollection\n";
+		my @objs = @{$map->{"objects"}->{$ocollection}};
+		my $colldef = $colldefs{$ocollection};
+		my $colldef_ctype = $colldef->{ctype};
+		$colldef or die "No coldef for $ocollection";
+
+		@objs = map({ "(const $colldef_ctype *)&$_"} @objs);
+
+		push @objs, "NULL";
+
+		printf $fh_map_c "const $colldef_ctype * const $map->{base_name}_${ocollection}[] = {\n";
+		print $fh_map_c "\t" . join(" ,\n\t", @objs) . "\n";
+		printf $fh_map_c "};\n"
 	}
 
 
@@ -334,13 +373,12 @@ foreach my $map (@maps) {
 	print $fh_map_c "\t" . mapref($map, "east") . ",\n";
 	print $fh_map_c "\t" . mapref($map, "west") . ",\n";
 
-	foreach my $ot (qw(Teleport Trigger Patch)) {
+	foreach my $ot (qw(triggers patches)) {
 
 		my @objs = @{$map->{"objects"}->{$ot}};
 
-		printf $fh_map_c "\t%d,\n", scalar(@objs);
 		if (scalar(@objs) != 0) {
-			printf $fh_map_c "\t%s_obj_%s_def,\n", $map->{base_name}, lc($ot);
+			print $fh_map_c "\t$map->{base_name}_${ot},\n";
 		} else {
 			print $fh_map_c "\tNULL,\n";
 		}
@@ -389,8 +427,8 @@ foreach my $map (@maps) {
 	}
 
 	# the collision layer
-	my $l = $map->{outlayers}->[5];
-	my $ix = 0;
+	$l = $map->{outlayers}->[5];
+	$ix = 0;
 	for (my $row = 0; $row < $map->{height}; $row++) {
 		for (my $col = 0; $col < $map->{width}; $col++) {
 			my $v = $l->[$ix];
@@ -485,7 +523,7 @@ $dom_tc->toFile($fn_tc, 2) or die "Error saving tile-cutter xml";
 
 
 sub do_map {
-	my ($xel_inmap, $indir) = @_;
+	my ($xel_inmap, $indir, $mapname) = @_;
 	
 	# map properties
 	my %mapproperties = ();
@@ -500,11 +538,13 @@ sub do_map {
 
 	# map objects
 	my %objects = ();
+	my $cinsts = "";
 
-	foreach my $ot (keys(%objtypes)) {
+	foreach my $ot (keys(%colldefs)) {
 		$objects{$ot} = [];
 	}
 
+	my %colindeces = ();
 
 	foreach my $xel_obj ($xel_inmap->findnodes("objectgroup/object")) {
 		my $obj_id = $xel_obj->getAttribute("id") // 0;
@@ -548,32 +588,43 @@ sub do_map {
 		my %props = (
 			"x" => $obj_x,
 			"y" => $obj_y,
-			"width" => $obj_w,
-			"height" => $obj_h
+			"w" => $obj_w,
+			"h" => $obj_h			
 		);
-		foreach my $xel_prop ($xel_obj->findnodes("properties/property")) {
-			my $p_name = $xel_prop->getAttribute("name");
-			my $p_val = $xel_prop->getAttribute("value");
-			my $p_type = $xel_prop->getAttribute("propertytype") // "";
+		foreach my $p (keys(%{$objdef->{props}})) {
+			my $xel_prop = $xel_obj->findnodes("properties/property[\@name='$p']");
+			if (!$xel_prop) {
+				$props{$p} = $objdef->{props}->{$p};
+			} else {
+				$xel_prop = $xel_prop->[0];
+				my $p_val = $xel_prop->getAttribute("value");
+				my $p_type = $xel_prop->getAttribute("propertytype") // "";
 
-			# assign "flag" indices
-			if ($p_type eq "Flag") {
-				if (!exists($flagind{$p_val})) {
-					my $nv = shift @flagavail // ++$flagmax;
-					$flagind{$p_val} = $nv;
+				# assign "flag" indices
+				if ($p_type eq "Flag") {
+					if (!exists($flagind{$p_val})) {
+						my $nv = shift @flagavail // ++$flagmax;
+						$flagind{$p_val} = $nv;
+					}
+
+					$p_val = "FLAG_" . uc($p_val);
 				}
 
-				$p_val = "FLAG_" . uc($p_val);
+				$props{$p} = $p_val;
 			}
-
-			$props{$p_name} = $p_val;
 		}
 
 
 		my $c_val = $objdef->{template};
 		$c_val =~ s/\$\{?(\w+)\}?/$props{$1} \/\/ ''/ge;
+		my $c_collection = $objdef->{collection};
+		my $c_type = $objdef->{ctype};
+		my $idx = $colindeces{$c_collection}++;
+		my $c_name = "${mapname}_${c_collection}_${idx}";
 
-		push @{$objects{$obj_type}}, $c_val;
+		$cinsts = $cinsts . "const $c_type $c_name = { $c_val };\n";
+
+		push @{$objects{$c_collection}}, $c_name;
 		
 
 	}
@@ -667,6 +718,7 @@ sub do_map {
 
 	return {
 		props => \%mapproperties,
+		cinsts => $cinsts,
 		objects => \%objects,
 		width => $width,
 		height => $height,

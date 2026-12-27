@@ -624,7 +624,7 @@ int main(void) {
 
 		if (talking) {
 			uint16_t s = XY_to_dma_scr_adr16(TILE_X_SZ * 2, TILE_Y_SZ * 2);
-			draw_book((uint8_t *)((uint32_t)DMA_TILE_MAP + (uint32_t)book_def.binary_offs + book_def.width * book_def.height), s, 7, 6);
+			draw_book((uint8_t *)((uint32_t)DMA_TILE_MAP + (uint32_t)book_def.binary_offs + book_def.size.w * book_def.size.h), s, 7, 6);
 
 			t2_setwindow(40, 56, 96, 80);
 			t2_plot_cstr("Once upon a time there was an enchanted house in a forest. It was made of Lidl hazelnut biscuits that mum ate.");
