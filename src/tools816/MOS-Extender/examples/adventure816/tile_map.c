@@ -441,37 +441,38 @@ uint8_t colcheck(
 		const mapdef_trigger_base_t * const *list = map_cur->triggers;
 		const mapdef_trigger_base_t * trig;
 
-		if (!list) return;
+		if (list) {
+			while ((trig = *list++) != NULL) {
+				const mapdef_trigger_teleport_t *tele = (const mapdef_trigger_teleport_t *)trig;
+				const mapdef_trigger_flag_t *flag = (const mapdef_trigger_flag_t *)trig;
 
-		while ((trig = *list++) != NULL) {
-			const mapdef_trigger_teleport_t *tele = (const mapdef_trigger_teleport_t *)trig;
-			const mapdef_trigger_flag_t *flag = (const mapdef_trigger_flag_t *)trig;
-
-			if (x >= trig->rect.topleft.x && y >= trig->rect.topleft.y && x < trig->rect.topleft.x + trig->rect.size.w && y < trig->rect.topleft.y + trig->rect.size.h) {
-				if (do_trigger)
-				{
-					switch (trig->trigger_type) {
-						case TRIGTYPE_TELEPORT:
-							set_map(tele->map);
-							char_x = TILE_X_SZ * tele->dest.x;
-							char_y = TILE_Y_SZ * tele->dest.y;
-							set_offset(TRUE, char_x, char_y);
-							teleported = 1;
-							break;
-						case TRIGTYPE_SET:
-							if (!gamestate_get_flag(flag->flag) && do_trigger) {
-								gamestate_set_flag(flag->flag, TRUE);
-								apply_patches();
-								patched = TRUE;
-							}
-							break;
+				if (x >= trig->rect.topleft.x && y >= trig->rect.topleft.y && x < trig->rect.topleft.x + trig->rect.size.w && y < trig->rect.topleft.y + trig->rect.size.h) {
+					if (do_trigger)
+					{
+						switch (trig->trigger_type) {
+							case TRIGTYPE_TELEPORT:
+								set_map(tele->map);
+								char_x = TILE_X_SZ * tele->dest.x;
+								char_y = TILE_Y_SZ * tele->dest.y;
+								set_offset(TRUE, char_x, char_y);
+								teleported = 1;
+								return 0;
+								break;
+							case TRIGTYPE_SET:
+								if (!gamestate_get_flag(flag->flag)) {
+									gamestate_set_flag(flag->flag, TRUE);
+									apply_patches();
+									patched = TRUE;
+								}
+								break;
+						}
 					}
+					if (!trig->collide)
+						coll = 0;
 				}
-				if (!trig->collide)
-					coll = 0;
+
+
 			}
-
-
 		}
 
 //
@@ -507,21 +508,21 @@ static uint16_t colcheck_tiles(int16_t new_x, int16_t new_y, BOOL do_trigger)
 	}
 	
 	col = colcheck(CHARAC_COL,x,y,xx,yy,do_trigger);
-	if (col)
+	if (col || teleported)
 		return col;
 	if (xx) {
 		col = colcheck(CHARAC_COL,x+1,y,xx-TILE_X_SZ,yy, do_trigger);
-		if (col)
+		if (col || teleported)
 			return col;
 		if (yy) {
 			col = colcheck(CHARAC_COL,x+1,y+1,xx-TILE_X_SZ,yy-TILE_Y_SZ, do_trigger);
-			if (col)
+			if (col || teleported)
 				return col;
 		}
 	}
 	if (yy) {
 		col = colcheck(CHARAC_COL,x,y+1,xx,yy-TILE_Y_SZ, do_trigger);
-		if (col)
+		if (col || teleported)
 			return col;
 	}
 	return 0;

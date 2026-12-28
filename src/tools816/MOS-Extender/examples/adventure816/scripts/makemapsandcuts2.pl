@@ -48,10 +48,10 @@ my %objtypes = (
 		collection => "triggers",
 		ctype => "mapdef_trigger_teleport_t",		
 		props => {
-			collide => "0",
-			map_def => "NULL", 
-			dest_x => "0",
-			dest_y => "0"
+			collide => { default => "0" },
+			map_def => { required => 1 }, 
+			dest_x => { required => 1},
+			dest_y => { required => 1}
 		},
 		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_TELEPORT }, &${map_def}_def, { $dest_x, $dest_y }'
 	},
@@ -59,8 +59,8 @@ my %objtypes = (
 		collection => "triggers",
 		ctype => "mapdef_trigger_flag_t",
 		props => {
-			collide => "0",
-			flag => "0"
+			collide => {default => "0"},
+			flag => {required => 1}
 		},
 		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_SET }, $flag'
 	},
@@ -68,8 +68,8 @@ my %objtypes = (
 		collection => "triggers",
 		ctype => "mapdef_trigger_flag_t",
 		props => {
-			collide => "0",
-			flag => "0"
+			collide => {default => "0"},
+			flag => {required => 1}
 		},
 		template => '{ { { $x, $y }, { $w, $h } }, $collide, TRIGTYPE_UNSET }, $flag'
 	},
@@ -77,7 +77,7 @@ my %objtypes = (
 		collection => "patches",
 		ctype => "mapdef_patch_t",
 		props => {
-			flag => "0"
+			flag => {required => 1}
 		},
 		template => '{ { $x, $y }, { $w, $h } }, $flag'
 	}
@@ -347,7 +347,6 @@ foreach my $map (@maps) {
 	print $fh_map_c "$map->{cinsts}\n";
 
 	foreach my $ocollection (qw(triggers patches)) {
-		print STDERR "%%%% $ocollection\n";
 		my @objs = @{$map->{"objects"}->{$ocollection}};
 		my $colldef = $colldefs{$ocollection};
 		my $colldef_ctype = $colldef->{ctype};
@@ -546,7 +545,7 @@ sub do_map {
 
 	my %colindeces = ();
 
-	foreach my $xel_obj ($xel_inmap->findnodes("objectgroup/object")) {
+OBJ:foreach my $xel_obj ($xel_inmap->findnodes("objectgroup/object")) {
 		my $obj_id = $xel_obj->getAttribute("id") // 0;
 
 
@@ -557,14 +556,14 @@ sub do_map {
 		my $obj_type = $xel_obj->getAttribute("type");
 
 		if (!$obj_type) {
-			print STDERR "No type for object $obj_id\n";
+			print STDERR "No type for object $obj_id in map $mapname\n";
 			next;
 		}
 
 		print STDERR "OBJ: $obj_id $obj_x $obj_y\n";
 
 		if ($obj_x % $tilesz_x != 0 or $obj_y % $tilesz_y != 0 or $obj_w % $tilesz_x !=0 or $obj_h % $tilesz_y !=0) {
-			print STDERR "WARNING ignorning object $obj_id, must be placed on grid\n";
+			print STDERR "WARNING ignorning object $obj_id in map $mapname, must be placed on grid\n";
 			next;
 		}
 		$obj_x = int($obj_x / $tilesz_x);
@@ -573,14 +572,14 @@ sub do_map {
 		$obj_h = int($obj_h / $tilesz_y);
 
 		if ($obj_w <= 0 or $obj_h <= 0) {
-			print STDERR "WARNING ignorning object $obj_id, bad width or height ($obj_w, $obj_h)\n";
+			print STDERR "WARNING ignorning object $obj_id in map $mapname, bad width or height ($obj_w, $obj_h)\n";
 			next;			
 		}
 
 		my $objdef = $objtypes{$obj_type};
 
 		if (!$objdef) {
-			print STDERR "WARNING ignorning object $obj_id, unknown type $obj_type\n";
+			print STDERR "WARNING ignorning object $obj_id in map $mapname, unknown type $obj_type\n";
 			next;
 		}
 
@@ -592,13 +591,25 @@ sub do_map {
 			"h" => $obj_h			
 		);
 		foreach my $p (keys(%{$objdef->{props}})) {
+			my $propdef = $objdef->{props}->{$p};
 			my $xel_prop = $xel_obj->findnodes("properties/property[\@name='$p']");
-			if (!$xel_prop) {
-				$props{$p} = $objdef->{props}->{$p};
-			} else {
+			my $p_val;
+			my $p_type;
+			if ($xel_prop) {
 				$xel_prop = $xel_prop->[0];
-				my $p_val = $xel_prop->getAttribute("value");
-				my $p_type = $xel_prop->getAttribute("propertytype") // "";
+				$p_val = $xel_prop->getAttribute("value");
+				$p_type = $xel_prop->getAttribute("propertytype") // "";
+			} 
+
+			if (!$xel_prop || !defined($p_val) || $p_val eq "") {
+				if ($propdef->{required} || !exists($propdef->{default})) {
+					print STDERR "ERROR: ignoring object $obj_id in map $mapname, missing property $p\n";
+					next OBJ;
+				} else {
+					my $d = $propdef->{default};
+					$props{$p} = $d;
+				}
+			} else {
 
 				# assign "flag" indices
 				if ($p_type eq "Flag") {
