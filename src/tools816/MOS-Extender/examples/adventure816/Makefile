@@ -48,10 +48,10 @@ $(MOSEXT_BIN): FORCE
 
 #----------------------------------------------------------------- programs
 # per program: C files (compiled together), .s files, and map data or not
-game_C=		game dma tile_map sprite draw_map adval text text2 fontsizes game_state
+game_C=		game dma tile_map sprite draw_map adval text text2 fontsizes game_state soundfx
 game_S=		startup screenmaths aeris_prog_scroll
 game_MAPS=	yes
-wander_C=	wander dma tile_map sprite draw_map text game_state
+wander_C=	wander dma tile_map sprite draw_map text game_state game_state soundfx
 wander_S=	startup screenmaths
 wander_MAPS=	yes
 loader_C=	loader dma

@@ -47,6 +47,7 @@ SOFTWARE.
 #include "regs.h"
 #include "types.h"
 #include "game_state.h"
+#include "soundfx.h"
 
 ///TODO: move this to a library
 size_t __write(int h, const char *p, size_t l) {
@@ -488,6 +489,7 @@ int main(void) {
 	setvbuf(stdout, NULL, _IONBF, 0);
 
 	xos_byte(0x90, 0, 0); //interlace off
+	xos_byte(0xD2, 1, 0); //MOS sound off
 
 	xos_wrch(22);
 	xos_wrch(2);
@@ -554,8 +556,11 @@ int main(void) {
 
 	// clear restore
 	spr_restore_init();
+	sfx_init();
+	//sfx_play(sfx_bell_data);
 
 	while (1) {
+		sfx_update50Hz();
 		// waits (interrupts off) for the end of the scoreboard, then sets the
 		// next frame's scroll and shows the buffer just drawn
 		aeris_scroll_waitvsync(screen_base2, (scroll_off_y & 0x7) ^ 0x7,

@@ -34,6 +34,7 @@ SOFTWARE.
 #include "dma.h"
 #include "regs.h"
 #include "game_state.h"
+#include "soundfx.h"
 
 const mapdef_t *map_cur = NULL;
 uint8_t *map_ptr = (uint8_t *)tilemap;
@@ -463,6 +464,7 @@ uint8_t colcheck(
 									gamestate_set_flag(flag->flag, TRUE);
 									apply_patches();
 									patched = TRUE;
+									sfx_play(sfx_bell_data);
 								}
 								break;
 						}
