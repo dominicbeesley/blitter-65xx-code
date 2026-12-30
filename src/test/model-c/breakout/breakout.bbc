@@ -1,7 +1,8 @@
 MODE 5:HIMEM=&3000:*LOAD S.BRKOUT 3000
+DIM code% 200
 VDU 23,1,0;0;0;0;0;
 PROCpal:?&EE=&D1:?&FCFF=&D1:?&FCFD=&FB:?&FCFE=&FF
-
+PROCass
 VDU 23,240,&FF,&80,&80,&80,&80,&80,&80,&FF
 VDU 23,241,&FF,&00,&00,&00,&00,&00,&00,&FF
 VDU 23,242,&FF,&01,&01,&01,&01,&01,&01,&FF
@@ -37,12 +38,16 @@ Z%=0:L%=128:R%=L%+320-16-1:T%=32:B%=T%+256-16-1
 X%=200:SX%=12:Y%=200:SY%=-6
 *FX19
 DIE%=FALSE
+F%=?&240
 REPEAT
 PROCball
 PROCbat
 PROCcollidebat
 PROCupdate_sprites(X%,Y%)
 REPEAT:UNTILNOTINKEY(-1)
+F2%=?&240
+PRINTTAB(0,0);F%-F2%
+F%=F2%
 UNTILDIE%
 *FX15
 PRINT TAB(8,15);"DEAD"
@@ -82,18 +87,73 @@ ENDPROC
 REM the ball needs two overlapping sprites, use whole of channels 0,1 for that purpose for now
 DEFPROCupdate_sprites(BALX%,BALY%):LOCALTT%,P%,X%,Y%,H%,A%,D%,C%,S%
 H%=16:A%=TRUE:D%=FALSE:C%=FALSE
-P%=L1%:X%=L%+BALX%:Y%=T%+BALY%:S%=&3060+Z%:PROCctldata
-A%=FALSE:S%=S%+&40:PROCctldata
-X%=L%+BATX%:Y%=T%+BATY%:H%=8:S%=&3020:PROCctldata
-X%=L%+BATX%+16:S%=&3040:PROCctldata
+P%=L1%:X%=L%+BALX%:Y%=T%+BALY%:S%=&3060+Z%:CALLctldata
+A%=FALSE:S%=S%+&40:CALLctldata
+X%=L%+BATX%:Y%=T%+BATY%:H%=8:S%=&3020:CALLctldata
+X%=L%+BATX%+16:S%=&3040:CALLctldata
 REM swap list pointers
 !&FD0C=L1%:!&FD1C=L1%+8:!&FD2C=L1%+16:!&FD3C=L1%+24
 A%=19:CALL&FFF4:REMvsync
 TT%=L1%:L1%=L2%:L2%=TT%
 ENDPROC
 
+DEFPROCass:LOCAL pass%
+REM a CTL entry (H START, V START, V STOP, CONTROL) then a PTR entry
+REM P% = address of the entry, advanced by 8
+REM X% = horizontal start, 8MHz pixels from hsync (0-511)
+REM Y% = vertical start, lines from vsync (0-511)
+REM H% = height in lines (V STOP = Y%+H%)
+REM A% = TRUE to attach the next (odd) sprite; even sprites only
+REM D% = TRUE if the next CTL entry is followed by a PTR entry
+REM C% = TRUE to read another CTL entry at V STOP
+REM S% = address of the sprite data in HDMI memory
+FOR pass%=0 TO 2 STEP 2
+P%=code%
+[OPT pass%
+.ctldata
+LDA &440:STA &70
+LDA &441:STA &71        \ (&70) = P%, the list entry
+LDY #0
+LDA &460:STA (&70),Y    \ H START = X% low
+INY
+LDA &464:STA (&70),Y    \ V START = Y% low
+CLC
+LDA &464:ADC &420       \ Y% + H%, low byte
+INY
+STA (&70),Y             \ V STOP low (INY keeps the carry)
+LDA &465:ADC &421       \ high byte - bit 0 is V STOP bit 8
+AND #1:ASL A:ASL A
+STA &72                 \ CONTROL bit 2
+LDA &465:AND #1:ASL A   \ Y% bit 8
+ORA &72:STA &72         \ CONTROL bit 1
+LDA &461:AND #1         \ X% bit 8
+ORA &72:STA &72         \ CONTROL bit 0
+LDA &404:AND #&80       \ A% TRUE - attach
+ORA &72:STA &72
+LDA &410:AND #&40       \ D% TRUE - new pointer
+ORA &72:STA &72
+LDA &40C:AND #&20       \ C% TRUE - continue
+ORA &72
+INY
+STA (&70),Y             \ CONTROL
+LDX #0
+.ptr
+LDA &44C,X              \ S%, 4 bytes
+INY
+STA (&70),Y
+INX
+CPX #4
+BNE ptr
+CLC
+LDA &440:ADC #8:STA &440
+BCC done
+INC &441                
+.done
+RTS
+]
+NEXT
+ENDPROC
 
-DEFPROCctldata:?P%=X%:P%?&1=Y%:P%?&2=Y%+H%:P%?&3=((X%>&FF)AND&1)OR((Y%>&FF)AND&2)OR(((Y%+H%)>&FF)AND&4)OR(A%AND&908)OR(D%AND&40)OR(C%AND&20):P%!4=S%:P%=P%+8:ENDPROC
 
  900DEFPROCpal:LOCALI,X:FORI=0TO15:READX%:?&FE23=X%DIV256:?&FE23=X%:NEXT:ENDPROC
 1000DATA&0000,&1333,&2777,&3FF0,&400F,&5F0F,&60FF,&7FFF,&8502,&9E95,&A158,&BCC9,&CF80,&DAD3,&E99E,&FFFF
